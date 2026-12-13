@@ -5769,7 +5769,7 @@ function persist(){ if(!S) return; S.last=now(); try{ localStorage.setItem(KEY,J
 const EMBED=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let HAD_SAVE=false;
-const HOME_URL='https://dailyvidsbyebdawg-ctrl.github.io/grand-army-idle/';   // the game's fixed home (GitHub Pages): saves stick there and it can go on the Home Screen
+const HOME_URL='https://dailyvidsbyebdawg-ctrl.github.io/Grand-Army-Idle/';   // the game's fixed home (GitHub Pages): saves stick there and it can go on the Home Screen
 function openSelf(){ persist(); window.open(HOME_URL,'_blank'); }
 function embedNotice(){ if(!(EMBED&&IOS)) return; const n=$('#embNote'); if(n) n.hidden=false;
  if(HAD_SAVE) return;   // the last session's save came back: storage is working here

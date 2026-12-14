@@ -4577,7 +4577,7 @@ function loop(t){
  if(t-last<FRAME_MS()&&last){ requestAnimationFrame(loop); return; }
  const dt=Math.min(.05,(t-last)/1000||0); last=t;
  if(E.intro){ E.intro.t+=dt; if(E.intro.t>E.intro.dur) E.intro=null; }
- if(!document.hidden&&W>0){ buildBg(); buildAllies(); update(dt*introK()); draw(); }
+ if(!document.hidden&&W>0){ buildBg(); buildAllies(); if(!E.frozen) update(dt*introK()); draw(); }
  requestAnimationFrame(loop);
 }
 function reset(){ AMB.k=-1; FIELD.reset(); LF.b=[]; LF.p=[]; E.sig=''; bgKey=''; E.en=[]; E.bolts=[]; E.boss=null; E.jedi=[]; E.jf=[]; E.deb=[]; E.fx=[]; E.scorch=[]; }
@@ -6280,7 +6280,8 @@ function mgStep(){ const B=S.boss, box=$('#mg');
  if(!B||S.ended){ if(MG.id!=null){ mgClear(); MG.id=null; box.hidden=true; } return; }
  if(MG.id!==B.id){ mgClear(); MG.id=B.id; MG.cool=now()+600; box.hidden=false; }
  if(!(B.guard>0)){ mgHint('Guard down: pour on the damage!'); return; }
- if(MG.busy||SCENE.E.intro||now()<MG.cool||!$('#modal').hidden) return;
+ if(MG.busy||SCENE.E.intro||PAUSE.on||now()<MG.cool||!$('#modal').hidden) return;
+ if(S.opt.tips&&!S.opt.tips.boss&&S.boss) return;   // a new player sees the commander tip (which stops time) before the first challenge
  const r=SCENE.bossRect(); if(!r) return;
  const w=WANTED[B.k], type=G.mgTypeAt(w,B), gm=B.gmax||G.GUARD;
  MG.lv=CH5()?17:SIDE()?Math.min(19,S.camp+6):S.camp;                                      // how important the commander is: later in the war, harder challenges
@@ -6477,25 +6478,33 @@ function tour(){
  one(); place(); }
 /* ---------- tips for new players: each non-obvious thing explained once, the first time it matters ----------
    Only for players who went through the first-launch guide (S.opt.tips exists); one tip at a time, never over a window. */
-const TIP={on:null,after:0};
+const TIP={on:null,after:0}, PAUSE={on:0};
 function coachTip(id,find,html,o){ o=o||{}; const spot=document.createElement('div'), arrow=document.createElement('div'), tip=document.createElement('div');
  spot.className='coach'; arrow.className='coachArrow'; tip.className='coachTip'; document.body.append(spot,arrow,tip);
- tip.innerHTML=`<p>${html}</p><div class="row"><button class="btn gold" data-c="ok">Got it</button></div>`;
+ tip.innerHTML=`<p>${html}</p><div class="row"><button class="btn gold" data-c="ok">${o.pause?'Continue':'Got it'}</button></div>`;
  let raf=0, seen=0; const t0=now();
- function close(){ cancelAnimationFrame(raf); spot.remove(); arrow.remove(); tip.remove(); S.opt.tips[id]=1; TIP.on=null; TIP.after=now()+(o.gap||20000); persist(); }
- function place(){ const r=find(); if(!r){ if(seen&&o.untilGone){ close(); return; } spot.style.display=arrow.style.display='none'; }
+ if(o.pause){ PAUSE.on=now(); SCENE.E.frozen=1; }
+ function close(){ cancelAnimationFrame(raf); spot.remove(); arrow.remove(); tip.remove();
+  TIP.close=null;
+  if(o.pause&&PAUSE.on){ const d=now()-PAUSE.on; if(S.boss) S.boss.until+=d; PAUSE.on=0; SCENE.E.frozen=0; lastT=performance.now(); MG.cool=Math.max(MG.cool,now()+1200); } S.opt.tips[id]=1; TIP.on=null; TIP.after=now()+(o.gap||20000); persist(); }
+ function place(){ const r=find(); if(!r){ if(seen&&o.untilGone){ close(); return; } spot.style.display=arrow.style.display='none'; tip.style.top=Math.max(8,(innerHeight-tip.offsetHeight)/2)+'px'; }
   else { seen=1; spot.style.display=arrow.style.display=''; const pad=6, up=r.top>innerHeight*.45;
    Object.assign(spot.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
    arrow.className='coachArrow'+(up?'':' up'); arrow.textContent=up?'▼':'▲'; arrow.style.left=(r.left+r.width/2)+'px'; arrow.style.top=(up?r.top-pad-46:r.bottom+pad+4)+'px';
    const th=tip.offsetHeight; tip.style.top=(up?Math.max(8,r.top-pad-56-th):Math.min(innerHeight-th-8,r.bottom+pad+52))+'px'; }
   if(o.maxMs&&now()-t0>o.maxMs){ close(); return; } raf=requestAnimationFrame(place); }
  tip.addEventListener('click',e=>{ if(e.target.closest('[data-c]')) close(); });
- TIP.on=id; place(); }
+ TIP.on=id; TIP.close=close; place(); }
 const rectOf=sel=>()=>{ const e=typeof sel==='string'?$(sel):sel; if(!e||!e.isConnected||e.offsetParent===null) return null; const r=e.getBoundingClientRect(); return r.width?r:null; };
 const tabRect=t=>()=>{ const b=$(`#tabs [data-t="${t}"]`); if(!b) return null; const tb=$('#tabs'), r=b.getBoundingClientRect(), rr=tb.getBoundingClientRect(); if(r.left<rr.left||r.right>rr.right) b.scrollIntoView({inline:'center',block:'nearest'}); return b.getBoundingClientRect(); };
 function tipsWatch(){
- const tp=S.opt.tips; if(!tp||TIP.on||now()<TIP.after||!$('#modal').hidden||FIELD.opened()||S.ended||document.hidden) return;
+ const tp=S.opt.tips; if(!tp||!$('#modal').hidden||FIELD.opened()||S.ended||document.hidden) return;
+ if(TIP.on&&TIP.on!=='boss'&&S.boss&&!tp.boss&&TIP.close){ const id=TIP.on; TIP.close(); tp[id]=0; delete tp[id]; }   // the commander comes first; the other tip comes back later
+ if(TIP.on) return;
+ if(now()<TIP.after&&!(S.boss&&!tp.boss)) return;   // the commander tip never waits: it stops the clock
  const want=id=>!tp[id];
+ // 4 commanders
+ if(want('boss')&&S.boss&&!SCENE.E.intro){ coachTip('boss',rectOf('.hpbar'),`<b>${esc(T.bossA[0].toUpperCase()+T.bossA.slice(1))} has taken the field.</b> Time is stopped while you read. Challenges will pop up on the battlefield: do what each one asks (tap the targets, or watch and repeat the signal) to break one pip (◆) of their guard. While they are guarded they take very little damage. Break the guard, then wear them down before the timer runs out, or your line is pushed back and you try again.`,{pause:1}); return; }
  // 1 a bonus target, flown in on purpose once they have started shooting
  if(want('vul')&&!KF()&&S.st.clicks>=8&&!S.pending){ if(!vul){ nextVul=0; return; }
   coachTip('vul',rectOf('#vul'),`<b>${esc(T.vul[0].toUpperCase()+T.vul.slice(1))}!</b> Tap it before it gets away for a bonus of credits. One flies past every minute or two.`,{untilGone:1,gap:12000}); return; }
@@ -6505,8 +6514,6 @@ function tipsWatch(){
    `<b>${esc(n)}</b> attack your troops from the air. Tap them a few times to shoot them down for a bounty. From the fourth battle on, they come regularly.`,{untilGone:1}); return; }
  // 3 rapid fire
  if(want('focus')&&HEAT.rate>=4&&S.st.clicks>=25&&(tp.vul||KF())){ coachTip('focus',rectOf('.r.fp'),'<b>Tap fast to heat up your fire.</b> The faster you shoot, the more damage each shot does, and the meter glows, burns, then turns blue and purple. Keep it burning for 10 seconds or more and your credit income rises too.'); return; }
- // 4 commanders
- if(want('boss')&&S.boss&&now()-(S.boss.id||0)>4500){ coachTip('boss',rectOf('.hpbar'),`<b>${esc(T.bossA[0].toUpperCase()+T.bossA.slice(1))} has taken the field.</b> When a challenge appears, tap the targets to break one pip of their guard; while guarded they take little damage. Beat them before the timer runs out, or your line is pushed back and you try again.`); return; }
  // 5 hero abilities
  if(want('abil')&&$('#abil .ab')){ coachTip('abil',rectOf('#abil'),'<b>Hero abilities.</b> Tap one to unleash it, then it recharges. With a keyboard, the keys 1 to 9 work too.'); return; }
  // 6 a hero to recruit
@@ -6740,6 +6747,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- main loop ---------- */
 let lastT=performance.now(), achT=0, saveT=0;
 function step(){
+ if(PAUSE.on){ lastT=performance.now(); return; }   // a tip has stopped time (see coachTip pause)
  const t=performance.now(); let dt=(t-lastT)/1000; lastT=t; if(!(dt>0)) return; dt=Math.min(dt,8*3600);
  const ev=[]; G.tick(S,dt,now(),ev); G.bossCheck(S,now(),ev,document.hidden||FIELD.opened()||!$("#modal").hidden); handle(ev); opsWatch();
  if(S.ord.length<3) G.ordFill(S,now());

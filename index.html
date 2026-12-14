@@ -416,7 +416,7 @@ h4.sg{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:upper
 @keyframes crawlL{from{top:100%}to{top:-430%}}
 
 /* the damage meter heats up with your tapping, and catches fire when you go really fast */
-.r.fp{position:relative;--heat:0;--fire:0;--kick:0;transition:border-color .15s}
+.r.fp{position:relative;--heat:0;--fire:0;--kick:0;transition:border-color .15s;will-change:transform}
 .r.fp .fpfire{position:absolute;left:-14px;bottom:-4px;width:calc(100% + 28px);height:calc(100% + 64px);pointer-events:none;z-index:4}
 .r.fp>*:not(.fpfire){position:relative;z-index:3}
 .r.fp.hot{border-color:rgba(255,190,90,calc(.3 + var(--heat)*.7));box-shadow:0 0 calc(4px + var(--heat)*22px + var(--fire)*18px) rgba(255,160,50,calc(.12 + var(--heat)*.5 + var(--fire)*.3)),inset 0 0 calc(var(--heat)*14px) rgba(255,150,40,calc(var(--heat)*.35))}
@@ -703,6 +703,7 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
    <div class="set">
     <h3 class="colh">Battlefield</h3><div id="fieldOpts"></div><span id="fieldTime" hidden></span>
     <div class="row"><button class="btn" id="sciSet">Numbers: short</button><button class="btn" id="fxSet">Effects: full</button></div>
+    <p class="note">Battery saver halves the frame rate and trims effects: use it if your phone gets warm.</p>
     <div class="row"><button class="btn" id="musSet">Music: on</button><label class="vol">Music volume <input type="range" id="musVol" min="0" max="100" step="5"></label></div>
     <div class="row"><label class="vol">Effects volume <input type="range" id="sfxVol" min="0" max="100" step="5"></label></div>
     <div class="row"><button class="btn" id="sndSet">Sound effects: on</button><span class="note">Keys: F or Space to fire, 1 to 9 for abilities.</span></div>
@@ -3687,17 +3688,19 @@ function armyLayout(mode,fresh){ const B=AR.bands; const cur=B.map(()=>({c:0,r:0
    else { e.st='run'; e.x=-(V?110:30)*Math.max(.3,tz)*PX/7-Math.random()*20; e.delay=mode==='march'?Math.min(4,placed.b*.35+stagger*.01):Math.min(3.5,stagger*.06); stagger++; if(mode==='add'&&!V&&dropTake(i)) e.dp=AR.drop.c; } }
   else if(e.tx!==tx||e.b!==placed.b){ if(e.st==='idle') e.st='move'; }
   e.tx=tx; e.b=placed.b; e.hz=L.hz; e.tfy=fy; e.tz=tz; if(e.st==='idle'||mode==='place'){ e.fy=fy; e.z=tz; } if(e.y===0||mode==='place') e.fy=fy;
-  if(e.dp){ e.x=W*(.26+Math.random()*.035); e.fy=HZY()+PX*2; e.z=Math.min(tz,.36); e.delay=DROP_T+(e.dp-1)*.17; e.drop=1; e.dp=0; }
+  if(e.dp){ const q=dropSlot(e.dp); e.x=q.x; e.fy=HZY()+PX*2; e.z=Math.min(tz,.36); e.delay=q.delay; e.drop=1; e.dp=0; }
   used.add(id); }
  for(const id of [...AR.ent.keys()]) if(!used.has(id)) AR.ent.delete(id);
  // runners for newly bought units that only fit in the reserve columns
  const freshOver=(fresh||[]).filter(id=>!used.has(id)).length; AR.run=AR.run||[];
- for(let n=0;n<Math.min(24,freshOver);n++){ const dr=AR.drop&&AR.drop.i!=null&&dropTake(AR.drop.i); AR.run.push(dr?{x:W*(.26+Math.random()*.03),y:GY-22.95*PX,delay:DROP_T+(AR.drop.c-1)*.17,drop:1}:{x:-20-n*9,y:GY-22.95*PX,delay:n*.07}); }
+ for(let n=0;n<Math.min(24,freshOver);n++){ const dr=AR.drop&&AR.drop.i!=null&&dropTake(AR.drop.i); AR.run.push(dr?(q=>({x:q.x,y:GY-22.95*PX,delay:q.delay,drop:1}))(dropSlot(AR.drop.c)):{x:-20-n*9,y:GY-22.95*PX,delay:n*.07}); }
  AR.over=over; E.front=Math.max(front,W*.18); AR.dirty=true; armyLists(); }
 /* a x10 hire of infantry: the drop ship lands (drawn in field.js) and up to ten of the new soldiers walk out of its door */
 const DROP_T=2.0;   // seconds until the ship touches down
-function dropIn(i,n){ if(camp().sp) return; AR.drop={i,c:0,at:E.t}; }
-function dropTake(i){ const d=AR.drop; if(!d||d.i!==i||d.c>=10||E.t-d.at>1.5) return false; d.c++; return true; }
+function dropIn(i,n,ships){ if(camp().sp) return; AR.drop={i,n,c:0,at:E.t,ships:ships||[{t0:E.t,dx:0}]}; }
+function dropTake(i){ const d=AR.drop; if(!d||d.i!==i||d.c>=Math.min(d.n||1e9,d.ships.length*10)||E.t-d.at>1.5) return false; d.c++; return true; }
+/* where and when the c-th soldier (1-based) of the current drop steps out: ten to a ship, in the order the ships land */
+function dropSlot(c){ const d=AR.drop, s=d.ships[Math.floor((c-1)/10)], m=(c-1)%10; return {x:W*(.26+s.dx+Math.random()*.035),delay:Math.max(0,s.t0-E.t)+DROP_T+m*.17}; }
 function armyLists(){ E.allies=[]; const cap=[]; E.deep=[];
  for(const e of AR.ent.values()){ if(e.b>=5){ E.deep.push(e); continue; }
   if(e.veh){ const V=VEHK[e.k], kk=.82*e.z/.78*V.mul; e.s=PX/3*.95*kk; cap.push(e); } else E.allies.push(e); }
@@ -4234,7 +4237,7 @@ function update(dt){
   if(b.left<=0){ if(b.boss){ burst(b.x,b.y,'#ffd9a0',5,110); fx('hit',b.x,b.y,{r:PX*3,life:.12,col:'#ffe0b0'}); } else if(b.jd){ deflect(b); } else if(b.e&&b.e.st!=='die'&&shieldUp(b.e)) shieldHit(b.e,b); else if(b.e&&b.e.st!=='die'){ b.e.hp-=b.dmg;if(b.attacker)b.e.lastAttacker=b.attacker; fx('hit',b.x,b.y,{r:PX*2.5,life:.1,col:b.col}); if(b.e.hp<=0) kill(b.e,b.big); else { b.e.hit=.12; burst(b.x,b.y,'#cfe9ff',4,90); } } else { burst(b.x,b.y,b.enemy?'#ff9a7a':'#cfe9ff',3,70); if(b.enemy){ fx('hit',b.x,b.y,{r:PX*2,life:.1,col:'#ff7a5a'}); if(b.tgt&&!b.tgt.s) b.tgt.hit=.12; } } } }
  E.bolts=E.bolts.filter(b=>b.left>0);
  for(const p of E.parts){ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=260*dt; }
- E.parts=E.parts.filter(p=>p.t<p.life);
+ E.parts=E.parts.filter(p=>p.t<p.life); if(E.parts.length>220) E.parts.splice(0,E.parts.length-220);
  for(const t of E.texts){ t.t+=dt; t.y-=34*dt; } E.texts=E.texts.filter(t=>t.t<1.1);
  if(E.texts.length>14) E.texts.splice(0,E.texts.length-14);
  E.shake=Math.max(0,E.shake-dt*14);
@@ -4550,7 +4553,9 @@ function drawVictory(){
 function DPR(){ return Math.min(2,window.devicePixelRatio||1); }
 function bossIntro(name,sub,tag){ E.intro={name,sub,tag:tag||G.T.boss,t:0,dur:3.2}; SFX.stinger(); if(E.boss&&E.boss.st==='in') E.boss.x=Math.min(E.boss.x,E.boss.tx+W*.1); }
 function introK(){ const I=E.intro; if(!I) return 1; const t=I.t; return t<1.0?.2:t<1.7?.2+(t-1.0)/.7*.8:1; }
+const FRAME_MS=()=>getS()&&getS().opt.lowfx?32:15.5;   // 60 fps at most (30 with Effects: low): 120 Hz phones drew every frame twice and ran hot
 function loop(t){
+ if(t-last<FRAME_MS()&&last){ requestAnimationFrame(loop); return; }
  const dt=Math.min(.05,(t-last)/1000||0); last=t;
  if(E.intro){ E.intro.t+=dt; if(E.intro.t>E.intro.dur) E.intro=null; }
  if(!document.hidden&&W>0){ buildBg(); buildAllies(); update(dt*introK()); draw(); }
@@ -5078,7 +5083,7 @@ const Livery=(()=>{
 
 // Visual events run on the battle clock. They never change hit boxes or the boss timer.
 function makeTheater(api){
- let key='',clock=0,last=0,drop=-20,victory=-20,scars=[],wrecks=[],queue=[],now=null,duel=null,weather='',phase='',width=0,height=0
+ let key='',clock=0,last=0,drops=[],victory=-20,scars=[],wrecks=[],queue=[],now=null,duel=null,weather='',phase='',width=0,height=0
  const skip=document.getElementById('skipShot')
  const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-sat(x))**3
  const calm=()=>api.state().opt.lowfx||matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -5088,7 +5093,7 @@ function makeTheater(api){
   c.save();c.globalAlpha*=sat(a);c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()
  }
  function rect(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
- function reset(){key='';queue=[];now=duel=null;scars=[];wrecks=[];drop=victory=-20;skip.hidden=true}
+ function reset(){key='';queue=[];now=duel=null;scars=[];wrecks=[];drops=[];victory=-20;skip.hidden=true}
  const WRECK_P=.12
  const SINK0=26,SINK=8   // ground wrecks stand for 26 s, then fade out slowly over 8 s
  function wreck(id,x,y,w,space=false){
@@ -5279,19 +5284,23 @@ function makeTheater(api){
    c.restore()
   }
  }
+ /* every faction's troop ship for x10 hires (Thrawn's Empire borrows the First Order lander, its direct descendant, until there is Imperial lander art) */
+ const DROP_MAX=5,DROP_GAP=2.4
+ const dropShip=()=>({cw:'laat',gcw:'uwing',kf:'laat',fo:'flander',tr:'uwing',ex:'flander',cl:'s_gaunt',gt:'flander',sc:'s_gaunt'})[(G.ERAS[G.ERA.cur]||{}).id]||null
  function scenery(c,w,h,px,gy,C,E,rm){
   let stampKey=api.state().era+'-'+E.camp
-  if(stampKey!==key||width!==w||height!==h){key=stampKey;scars=[];wrecks=[];width=w;height=h;drop=-20}
+  if(stampKey!==key||width!==w||height!==h){key=stampKey;scars=[];wrecks=[];width=w;height=h;drops=[]}
   clock=E.t
   c.save();atmosphere(c,w,h,C,E,rm||calm());c.restore()
   if(!api.data().effects||calm())return
   c.save();c.imageSmoothingEnabled=true;ruins(c,w,h,C.bg||C.th)
-  if(!C.sp&&clock-drop<5.8){
-   let t=clock-drop,s=.17*w,x=w*(-.16+.43*ease(t/1.7)+.99*sat((t-3.75)/2)**2),y=h*(.41+.29*ease(t/2)-.47*sat((t-3.7)/2)**2)
-   const id=['laat','uwing','laat','flander','uwing','flander'][api.state().era]
+  const id=dropShip()
+  if(!C.sp&&id)for(const d of drops){
+   // one ship for every ten soldiers, each a little after the last (scene.js dropIn walks the real new units out of its door)
+   let t=clock-d.t0;if(t<0||t>=5.8)continue
+   let s=.17*w,x=w*(d.dx-.16+.43*ease(t/1.7)+.99*sat((t-3.75)/2)**2),y=h*(.41+.29*ease(t/2)-.47*sat((t-3.7)/2)**2)
    stamp(c,id,x,y,s,h*.27,true)
    for(let j of [-1,1])light(c,x+j*s*.29,y-5,h*.048,'#89eaff',.62)
-   // the soldiers walking out are the real new units (scene.js dropIn)
   }
   c.restore()
  }
@@ -5385,7 +5394,7 @@ function makeTheater(api){
   if(p>.95)light(c,x,h*.679,h*.115,'#fff4ae',.61+.38*Math.sin(t*19))
   c.restore()
  }
- return {scenery,foreground,cinema,rival,damage,wreck,reset,deploy,fallen,breakup,celebrate:()=>victory=clock,drop:()=>{if(clock-drop>5.8&&api.data().effects&&!calm()){drop=clock;return true}return false},engage:d=>duel=d,conditions:()=>[phase,weather].filter(Boolean).join(' · '),skip:()=>{now=null;skip.hidden=true}}
+ return {scenery,foreground,cinema,rival,damage,wreck,reset,deploy,fallen,breakup,celebrate:()=>victory=clock,drop:n=>{const busy=drops.length&&clock<drops[drops.length-1].t0+5.8;if(busy||!dropShip()||!api.data().effects||calm())return null;const k=Math.min(DROP_MAX,Math.ceil(n/10));drops=[];for(let j=0;j<k;j++)drops.push({t0:clock+j*DROP_GAP,dx:(j%2)*.05});return drops},engage:d=>duel=d,conditions:()=>[phase,weather].filter(Boolean).join(' · '),skip:()=>{now=null;skip.hidden=true}}
 }
 
 const FIELD=(()=>{
@@ -5477,7 +5486,7 @@ const FIELD=(()=>{
   if(!hero&&G.promoted(s,i)&&MODEL_DATA[id+'_p'])id+='_p'
   if(hero&&s.heroes[G.HEROES[i].id]>1)return
   recruit(id,hero?G.HEROES[i].name:G.UNITS[i].name,n)
-  if(!hero&&n>=10&&G.GROUND.includes(i)&&!G.UNITS[i].veh&&!G.CAMPS[s.camp]?.sp){if(theater.drop())SCENE.dropIn(i,n)}   // only a x10 (or bigger) hire of infantry calls the drop ship
+  if(!hero&&n>=10&&G.GROUND.includes(i)&&!G.UNITS[i].veh&&!G.CAMPS[s.camp]?.sp){const ships=theater.drop(n);if(ships)SCENE.dropIn(i,n,ships)}   // only a x10 (or bigger) hire of infantry calls the drop ship
  }
  function ensure(){
   let s=state()
@@ -6130,7 +6139,7 @@ function buildRec(c){
   ['Directives won',`${Object.keys(S.dirDone).length} of ${G.DIRS.length}`],[T.pres+' (times)',st.pres],['Wars won',st.wins],['Eras completed',`${Object.keys(S.eraDone||{}).length} · +${Object.keys(S.eraDone||{}).length*25}% firepower`],['Fastest war',st.best?fmtT(st.best):'Not yet'],['Units fielded',fmt(S.units.reduce((a,b)=>a+b,0))]];
  $('#stats').innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
  $('#sndSet').textContent=S.opt.sound?'Sound effects: on':'Sound effects: off'; $('#musSet').textContent=S.opt.music?'Music: on':'Music: off'; if(document.activeElement!==$('#musVol')) $('#musVol').value=Math.round(S.opt.mvol*100); if(document.activeElement!==$('#sfxVol')) $('#sfxVol').value=Math.round((S.opt.svol==null?.8:S.opt.svol)*100);
- $('#sciSet').textContent=S.opt.sci?'Numbers: scientific':'Numbers: short'; $('#fxSet').textContent=S.opt.lowfx?'Effects: reduced':'Effects: full';
+ $('#sciSet').textContent=S.opt.sci?'Numbers: scientific':'Numbers: short'; $('#fxSet').textContent=S.opt.lowfx?'Effects: battery saver':'Effects: full';
 }
 $('#sndSet').addEventListener('click',()=>{ S.opt.sound=S.opt.sound?0:1; applyAudio(); if(S.opt.sound) SFX.unlock(); refresh(true); });
 $('#musSet').addEventListener('click',()=>{ S.opt.music=S.opt.music?0:1; applyAudio(); MUSIC.unlock(); refresh(true); });
@@ -6299,31 +6308,39 @@ function dmgMeter(){ const t=performance.now(), D=G.DEALT; DM.hist.push([t,D.arm
  $('#rClick').textContent=DM.shots>armyNow*.02&&DM.shots>0?`dmg/s · shots +${fmt(DM.shots,1)}`:'damage per second'; }
 setInterval(()=>{ if(S) dmgMeter(); },100);
 /* ---------- the trigger finger's heat: the meter glows as you tap faster, and catches fire when you go really fast ---------- */
+const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
 const HEAT={taps:[],rate:0,glow:0,fire:0,blue:0,purple:0,kick:0,parts:[],raf:0,last:0};
 function tapHeat(){ const t=performance.now(); HEAT.taps.push(t); HEAT.kick=1; if(!HEAT.raf) HEAT.raf=requestAnimationFrame(heatLoop); }
+/* flame sprites drawn once per colour and size bucket, instead of a new radial gradient for every particle every frame */
+const FLAME={};
+function flameSpr(col){ let c=FLAME[col]; if(c) return c; c=document.createElement('canvas'); c.width=c.height=32; const x=c.getContext('2d'), g=x.createRadialGradient(16,16,0,16,16,16); g.addColorStop(0,col); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,0,32,32); return FLAME[col]=c; }
+const HEATCSS={};
+function heatVar(box,k,v){ const s=v.toFixed(2); if(HEATCSS[k]!==s){ HEATCSS[k]=s; box.style.setProperty(k,s); } }
 function heatLoop(t){
+ if(HEAT.last&&t-HEAT.last<32){ HEAT.raf=requestAnimationFrame(heatLoop); return; }   // 30 fps is plenty for the meter's flames
  const dt=Math.min(.05,(t-(HEAT.last||t))/1000); HEAT.last=t;
  while(HEAT.taps.length&&t-HEAT.taps[0]>1200) HEAT.taps.shift();
  const rate=HEAT.rate=HEAT.taps.length/1.2;                          // taps per second over the last 1.2 s
  const gT=Math.max(0,Math.min(1,(rate-1.5)/5)), fT=Math.max(0,Math.min(1,(rate-6)/4)), bT=Math.max(0,Math.min(1,(rate-13)/2)), pT=Math.max(0,Math.min(1,(rate-22)/4));
  HEAT.glow+=(gT-HEAT.glow)*Math.min(1,dt*(gT>HEAT.glow?6:1.6)); HEAT.fire+=(fT-HEAT.fire)*Math.min(1,dt*(fT>HEAT.fire?5:1.2)); HEAT.blue+=(bT-HEAT.blue)*Math.min(1,dt*(bT>HEAT.blue?4:1.4)); HEAT.purple+=(pT-HEAT.purple)*Math.min(1,dt*(pT>HEAT.purple?4:1.4)); HEAT.kick=Math.max(0,HEAT.kick-dt*7);
  const box=$('.r.fp'), cv=$('#fpFire'); if(!box||!cv){ HEAT.raf=0; return; }
- box.style.setProperty('--heat',HEAT.glow.toFixed(3)); box.style.setProperty('--fire',HEAT.fire.toFixed(3)); box.style.setProperty('--kick',(HEAT.kick*HEAT.fire).toFixed(3)); box.style.setProperty('--blue',HEAT.blue.toFixed(3)); box.style.setProperty('--purple',HEAT.purple.toFixed(3)); box.classList.toggle('blue',HEAT.blue>.5&&HEAT.purple<=.5); box.classList.toggle('purple',HEAT.purple>.5);
+ heatVar(box,'--heat',HEAT.glow); heatVar(box,'--fire',HEAT.fire); heatVar(box,'--kick',HEAT.kick*HEAT.fire); heatVar(box,'--blue',HEAT.blue); heatVar(box,'--purple',HEAT.purple); box.classList.toggle('blue',HEAT.blue>.5&&HEAT.purple<=.5); box.classList.toggle('purple',HEAT.purple>.5);
  box.classList.toggle('hot',HEAT.glow>.05); box.classList.toggle('burn',HEAT.fire>.05); box.classList.toggle('inferno',HEAT.fire>.85);
  // flames: particles rising from the box, more and taller the faster you go
  const d=Math.min(2,devicePixelRatio||1), w=cv.clientWidth, h=cv.clientHeight; if(cv.width!==Math.round(w*d)){ cv.width=Math.round(w*d); cv.height=Math.round(h*d); }
  const x=cv.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,w,h);
- const lowfx=S&&S.opt.lowfx, RMq=matchMedia('(prefers-reduced-motion: reduce)').matches, f=HEAT.fire, top=h-box.offsetHeight, pad=14;
- if(f>.02&&!RMq){ const n=Math.round((lowfx?5:16)*f*dt*60/2)+(Math.random()<f*.8?1:0);
+ const lowfx=S&&S.opt.lowfx, RMq=RMQ.matches, f=HEAT.fire, top=h-box.offsetHeight, pad=14;
+ if(f>.02&&!RMq){ const n=Math.round((lowfx?4:10)*f*dt*60/2)+(Math.random()<f*.8?1:0);
   for(let i=0;i<n;i++){ const ember=Math.random()<.12, side=Math.random()<.28, L=Math.random()<.5; { const pu=Math.random()<HEAT.purple; HEAT.parts.push({u:pu,b:!pu&&Math.random()<HEAT.blue,x:side?(L?pad+Math.random()*5:w-pad-Math.random()*5):pad+Math.random()*(w-2*pad),y:side?top+Math.random()*(h-top):top+Math.random()*4,vx:(Math.random()-.5)*12+(side?(L?-6:6):0),vy:-(28+Math.random()*44)*(.6+f*1.0)*(ember?1.6:1),life:(.4+Math.random()*.45)*(.7+f*.5),t:0,r:(2.5+Math.random()*4)*(.6+f*.7)*(ember?.3:1),ember}); } } }
  x.globalCompositeOperation='lighter';
  for(const p of HEAT.parts){ p.t+=dt; p.x+=p.vx*dt+Math.sin(t/120+p.y*.05)*.3; p.y+=p.vy*dt; const q=p.t/p.life;
   const col=p.u?(p.ember?`rgba(${230-60*q|0},${170-100*q|0},255,${1-q})`:q<.25?`rgba(245,225,255,${.62*(1-q)})`:q<.6?`rgba(190,90,255,${.52*(1-q)})`:`rgba(110,30,200,${.34*(1-q)})`)
    :p.b?(p.ember?`rgba(${190-110*q|0},230,255,${1-q})`:q<.25?`rgba(225,245,255,${.6*(1-q)})`:q<.6?`rgba(90,180,255,${.5*(1-q)})`:`rgba(40,80,210,${.32*(1-q)})`)
    :p.ember?`rgba(255,${200-120*q|0},80,${1-q})`:q<.25?`rgba(255,220,140,${.55*(1-q)})`:q<.6?`rgba(255,130,30,${.45*(1-q)})`:`rgba(170,50,20,${.3*(1-q)})`;
-  const r=p.ember?p.r:p.r*(1-q*.6); const g=x.createRadialGradient(p.x,p.y,0,p.x,p.y,r*1.6); g.addColorStop(0,col); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.beginPath(); x.arc(p.x,p.y,r*1.6,0,7); x.fill(); }
+  const r=p.ember?p.r:p.r*(1-q*.6), R2=r*1.6; const m=col.match(/(\d+),(\d+),(\d+),([-\d.e]+)/), Q=v=>Math.min(255,Math.round(v/16)*16); x.globalAlpha=Math.max(0,Math.min(1,+m[4])); x.drawImage(flameSpr(`rgba(${Q(+m[1])},${Q(+m[2])},${Q(+m[3])},1)`),p.x-R2,p.y-R2,R2*2,R2*2); }
+ x.globalAlpha=1;
  x.globalCompositeOperation='source-over';
- HEAT.parts=HEAT.parts.filter(p=>p.t<p.life&&p.y>-10); if(HEAT.parts.length>260) HEAT.parts.splice(0,HEAT.parts.length-260);
+ HEAT.parts=HEAT.parts.filter(p=>p.t<p.life&&p.y>-10); if(HEAT.parts.length>140) HEAT.parts.splice(0,HEAT.parts.length-140);
  if(HEAT.glow>.005||HEAT.fire>.005||HEAT.parts.length||HEAT.taps.length) HEAT.raf=requestAnimationFrame(heatLoop); else { HEAT.raf=0; HEAT.last=0; box.classList.remove('hot','burn','inferno','blue','purple'); }
 }
 /* ---------- fire streaks: keep the meter burning (6+ taps a second) and credit income rises ---------- */

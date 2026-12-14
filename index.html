@@ -84,7 +84,7 @@ h1,h2,h3{margin:0}
 .log b{color:var(--ink);font-weight:600}
 .log .w{color:var(--gold)}
 .cmd{display:flex;flex-direction:column;gap:12px}
-.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:2px solid var(--line);scrollbar-width:none}
+.tabs{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;border-bottom:2px solid var(--line);scrollbar-width:none}   /* sideways only: it used to wobble vertically on phones */
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{position:relative;flex:none;background:none;border:0;color:var(--dim);font:700 15px Oxanium,system-ui,sans-serif;padding:10px 9px;min-height:46px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
 .tabs button:hover{color:var(--ink)}
@@ -595,6 +595,18 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
 .embnote{align-items:flex-start;gap:10px;flex-wrap:wrap;background:#2a2410;border:1px solid #6a5a20;border-radius:8px;padding:10px}
 .embbar{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;background:#1c1d22;border:1px solid #e3b81f;border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 24px rgba(0,0,0,.6);font-size:14px}
 .embbar span{flex:1 1 220px}
+
+/* first-launch guide: a spotlight, a bouncing arrow and a short note */
+.coach{position:fixed;z-index:80;pointer-events:none;border-radius:10px;box-shadow:0 0 0 3px #ffd36a,0 0 0 9999px rgba(6,8,12,.62);transition:left .25s,top .25s,width .25s,height .25s}
+.coachArrow{position:fixed;z-index:81;pointer-events:none;color:#ffd36a;font:900 40px/1 system-ui;text-shadow:0 2px 8px rgba(0,0,0,.7);animation:coachBob .9s ease-in-out infinite}
+.coachArrow.up{animation-name:coachBobUp}
+@keyframes coachBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,9px)}}
+@keyframes coachBobUp{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-9px)}}
+.coachTip{position:fixed;z-index:82;left:50%;transform:translateX(-50%);width:min(92vw,420px);background:#1c1f26;border:1px solid #ffd36a;border-radius:12px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.6);font-size:15px;line-height:1.4}
+.coachTip p{margin:0 0 10px}.coachTip .row{display:flex;gap:8px;justify-content:flex-end}
+.coachTip .swipe{display:inline-block;animation:coachSwipe 1.4s ease-in-out infinite}
+@keyframes coachSwipe{0%,100%{transform:translateX(-6px)}50%{transform:translateX(10px)}}
+@media (prefers-reduced-motion:reduce){.coachArrow,.coachTip .swipe{animation:none}}
 
 </style>
 </head>
@@ -4166,7 +4178,8 @@ const AIRK={cw:{k:'hmp',from:3,n:'HMP droid gunships'},gcw:{k:'tieb',from:3,n:'T
 const AIR={list:[],t:25,seen:-1,cb:null};
 function airCfg(){ return AIRK[(G.ERAS[G.ERA.cur]||{}).id]; }
 function airStep(dt){ const S=getS(), C=camp(), cfg=airCfg();
- if(!cfg||C.sp||S.camp<cfg.from||S.ended||S.pending||!A.has(cfg.k)){ AIR.list.length=0; return; }
+ if(AIR.demo&&!AIR.list.length&&!AIR.demoNew) AIR.demo=0; AIR.demoNew=0;
+ if(!cfg||C.sp||(S.camp<cfg.from&&!AIR.demo)||S.ended||S.pending||!A.has(cfg.k)){ AIR.list.length=0; return; }
  AIR.t-=dt; if(AIR.t<=0&&AIR.list.filter(a=>!a.dead).length<2){ AIR.t=rnd(45,85)*(S.camp>=12?.7:1); const hp=3+Math.floor(S.camp/6);
   AIR.list.push({k:cfg.k,x:W+90,y:H*rnd(.12,.3),vx:-W*rnd(.045,.065),hp,max:hp,t:0,fire:1.2,hit:0,ph:Math.random()*6});
   if(AIR.seen!==S.camp){ AIR.seen=S.camp; banner(cfg.n+' inbound! Tap to shoot them down','#ff9a4a'); } }
@@ -4177,6 +4190,10 @@ function airStep(dt){ const S=getS(), C=camp(), cfg=airCfg();
   a.fire-=dt; if(a.fire<=0&&a.x<W*.92&&a.x>W*.04){ a.fire=rnd(.35,.8); const pool=E.allies.concat(E.cap.filter(c=>!c.fly)); if(pool.length){ const t=pick(pool), z=t.z||1, tx=t.s?t.x:t.x+6*PX*z, ty=t.s?t.y-20*t.s:t.y+7*PX*z, d=Math.hypot(tx-a.x,ty-a.y)||1, sp=700;
     E.bolts.push({x:a.x,y:a.y+PX,vx:(tx-a.x)/d*sp,vy:(ty-a.y)/d*sp,left:d/sp,col:'#ff6a4a',w:2.2,len:16,enemy:1,tgt:t}); fx('muzzle',a.x,a.y+PX,{col:'#ff8a5a',life:.06,r:PX*2}); } } }
  AIR.list=AIR.list.filter(a=>!a.gone&&a.x>-140); }
+/* the new-player tips fly one gunship over early, so they learn to tap it down (returns false where there are none) */
+function airDemo(){ const S=getS(), C=camp(), cfg=airCfg(); if(!cfg||C.sp||S.ended||S.pending||!A.has(cfg.k)) return false;
+ AIR.demo=1; AIR.demoNew=1; AIR.list.push({k:cfg.k,x:W+90,y:H*.2,vx:-W*.04,hp:3,max:3,t:0,fire:2,hit:0,ph:0,demo:1}); return cfg.n; }
+function airPos(){ const a=AIR.list.find(a=>!a.dead); return a?{x:a.x,y:a.y}:null; }
 function airTap(px,py,dmg,crit){ const r=Math.max(H*.09,PX*9); let best=null,bd=1e9; for(const a of AIR.list){ if(a.dead) continue; const d=Math.hypot(a.x-px,a.y-py); if(d<r&&d<bd){ bd=d; best=a; } } if(!best) return false;
  const sh=E.allies.length?E.allies:E.cap; if(sh.length){ const m=muzzle(pick(sh)), d=Math.hypot(best.x-m.x,best.y-m.y)||1, sp=1300; E.bolts.push({x:m.x,y:m.y,vx:(best.x-m.x)/d*sp,vy:(best.y-m.y)/d*sp,left:d/sp,col:'#b8e4ff',w:3.5,len:24}); }
  best.hp-=crit?2:1; best.hit=.15; fx('hit',best.x,best.y,{r:PX*3,life:.12,col:'#ffe0b0'}); burst(best.x,best.y,'#cfe9ff',5,90);
@@ -4569,7 +4586,7 @@ function promote(i){ const k=G.UNITS[i].k; const list=[...E.allies,...E.cap,...(
 function bossRect(){ const e=bossLive(); if(!e) return null; const b=bossBox(e); return b?{x:b.x,y:b.y,w:b.w,h:b.h,cx:b.cx,cy:b.cy,W,H}:null; }
 function guardHit(){ const e=bossLive(), b=e&&bossBox(e); if(!b) return; e.flash=1; for(let i=0;i<3;i++) burst(b.cx+rnd(-b.w*.3,b.w*.3),b.cy+rnd(-b.h*.3,b.h*.3),'#9fdcff',14,220); fx('ring',b.cx,b.cy,{r:Math.max(b.w,b.h)*.25,life:.5,col:'#bfe6ff'}); SFX.clash(); if(!RM.matches&&!getS().opt.lowfx) E.shake=Math.min(6,E.shake+3); }
 function counter(){ E.flash={col:'#ff3b30',t:0}; if(!RM.matches&&!getS().opt.lowfx) E.shake=Math.min(7,E.shake+4); SFX.boom(.8); }
-return {bossRect,guardHit,counter,victory,trophy,promote,init,playerShot,banner,strike,reset,bossEnd,heroAct,bossIntro,dropIn,E,AR,AIR};
+return {airDemo,airPos,bossRect,guardHit,counter,victory,trophy,promote,init,playerShot,banner,strike,reset,bossEnd,heroAct,bossIntro,dropIn,E,AR,AIR};
 })();
 
 /* ---------- Tiny synthesized sound ---------- */
@@ -6430,8 +6447,78 @@ function showIntro(){
  <li>Fire fast to build <b>Focus</b>, a damage multiplier, and watch for critical shots.</li>
  ${KF()?'':`<li>Shoot down the ${esc(T.vuls)} that fly past, and check <b>Ops</b> for High Command orders and special operations.</li>`}
  <li>${esc(I.last)}</li></ul>
- <div class="acts"><button class="btn red" id="goIntro">${esc(I.go)}</button></div>`,b=>$('#goIntro',b).addEventListener('click',()=>{ S.intro=1; closeModal(); SFX.unlock(); persist(); }));
+ <div class="acts"><button class="btn red" id="goIntro">${esc(I.go)}</button></div>`,b=>$('#goIntro',b).addEventListener('click',()=>{ S.intro=1; closeModal(); SFX.unlock(); persist(); setTimeout(tour,400); }));
 }
+/* ---------- first-launch guide: where to recruit, and that the tab bar scrolls sideways to Records ---------- */
+function tour(){
+ if(S.opt.tour||!$('#modal').hidden) return;
+ if(S.st.clicks>40||S.units.some((n,i)=>i>0&&n>0)||Object.keys(S.eraDone||{}).length){ S.opt.tour=1; return; }   // not a new player
+ const spot=document.createElement('div'), arrow=document.createElement('div'), tip=document.createElement('div');
+ spot.className='coach'; arrow.className='coachArrow'; tip.className='coachTip'; document.body.append(spot,arrow,tip);
+ let target=null, step=0, raf=0, done=false;
+ function place(){ if(done) return; if(target&&target.isConnected){ const r=target.getBoundingClientRect(), pad=6;
+   Object.assign(spot.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
+   const above=step===0; arrow.className='coachArrow'+(above?'':' up'); arrow.textContent=above?'▼':'▲';
+   arrow.style.left=(r.left+Math.min(r.width,260)/2)+'px'; arrow.style.top=(above?r.top-pad-46:r.bottom+pad+4)+'px';
+   const th=tip.offsetHeight; tip.style.top=(above?Math.max(8,r.top-pad-56-th):Math.min(innerHeight-th-8,r.bottom+pad+52))+'px'; }
+  raf=requestAnimationFrame(place); }
+ function end(){ done=true; cancelAnimationFrame(raf); spot.remove(); arrow.remove(); tip.remove(); S.opt.tour=1; S.opt.tips=S.opt.tips||{}; TIP.after=now()+6000; persist(); $('#units').removeEventListener('click',onBuy,true); }
+ function onBuy(e){ if(step===0&&e.target.closest('.unit')) setTimeout(two,350); }
+ function one(){ step=0; setTab('army'); target=$('#units .unit'); if(!target){ end(); return; }
+  target.scrollIntoView({block:'center',behavior:'smooth'});
+  tip.innerHTML=`<p><b>Recruit your army here.</b> Tap to hire ${esc(UNITS[0].name)}s with the credits you earn. They fight for you, even while you are away.</p><div class="row"><button class="btn" data-c="skip">Skip</button><button class="btn gold" data-c="next">Next</button></div>`; }
+ function two(){ if(step===1||done) return; step=1; const tabs=$('#tabs'); target=tabs; tabs.scrollIntoView({block:'start',behavior:'smooth'});
+  const wide=tabs.scrollWidth<=tabs.clientWidth+4;
+  tip.innerHTML=`<p><b>There is more along this bar.</b> ${wide?'Use it for':'<span class="swipe">👉</span> Swipe it sideways for'} Upgrades, ${esc(T.heroTab)}, Ops, the Campaign map, Archives, Medals and <b>Records</b>, where you save your game.</p><div class="row"><button class="btn gold" data-c="end">Got it</button></div>`;
+  // show it moving: slide the bar to Records and back
+  setTimeout(()=>{ if(!done) tabs.scrollTo({left:tabs.scrollWidth,behavior:'smooth'}); },700); setTimeout(()=>{ if(!done) tabs.scrollTo({left:0,behavior:'smooth'}); },2600); }
+ tip.addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c; if(c==='next') two(); else end(); });
+ $('#units').addEventListener('click',onBuy,true);
+ one(); place(); }
+/* ---------- tips for new players: each non-obvious thing explained once, the first time it matters ----------
+   Only for players who went through the first-launch guide (S.opt.tips exists); one tip at a time, never over a window. */
+const TIP={on:null,after:0};
+function coachTip(id,find,html,o){ o=o||{}; const spot=document.createElement('div'), arrow=document.createElement('div'), tip=document.createElement('div');
+ spot.className='coach'; arrow.className='coachArrow'; tip.className='coachTip'; document.body.append(spot,arrow,tip);
+ tip.innerHTML=`<p>${html}</p><div class="row"><button class="btn gold" data-c="ok">Got it</button></div>`;
+ let raf=0, seen=0; const t0=now();
+ function close(){ cancelAnimationFrame(raf); spot.remove(); arrow.remove(); tip.remove(); S.opt.tips[id]=1; TIP.on=null; TIP.after=now()+(o.gap||20000); persist(); }
+ function place(){ const r=find(); if(!r){ if(seen&&o.untilGone){ close(); return; } spot.style.display=arrow.style.display='none'; }
+  else { seen=1; spot.style.display=arrow.style.display=''; const pad=6, up=r.top>innerHeight*.45;
+   Object.assign(spot.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
+   arrow.className='coachArrow'+(up?'':' up'); arrow.textContent=up?'▼':'▲'; arrow.style.left=(r.left+r.width/2)+'px'; arrow.style.top=(up?r.top-pad-46:r.bottom+pad+4)+'px';
+   const th=tip.offsetHeight; tip.style.top=(up?Math.max(8,r.top-pad-56-th):Math.min(innerHeight-th-8,r.bottom+pad+52))+'px'; }
+  if(o.maxMs&&now()-t0>o.maxMs){ close(); return; } raf=requestAnimationFrame(place); }
+ tip.addEventListener('click',e=>{ if(e.target.closest('[data-c]')) close(); });
+ TIP.on=id; place(); }
+const rectOf=sel=>()=>{ const e=typeof sel==='string'?$(sel):sel; if(!e||!e.isConnected||e.offsetParent===null) return null; const r=e.getBoundingClientRect(); return r.width?r:null; };
+const tabRect=t=>()=>{ const b=$(`#tabs [data-t="${t}"]`); if(!b) return null; const tb=$('#tabs'), r=b.getBoundingClientRect(), rr=tb.getBoundingClientRect(); if(r.left<rr.left||r.right>rr.right) b.scrollIntoView({inline:'center',block:'nearest'}); return b.getBoundingClientRect(); };
+function tipsWatch(){
+ const tp=S.opt.tips; if(!tp||TIP.on||now()<TIP.after||!$('#modal').hidden||FIELD.opened()||S.ended||document.hidden) return;
+ const want=id=>!tp[id];
+ // 1 a bonus target, flown in on purpose once they have started shooting
+ if(want('vul')&&!KF()&&S.st.clicks>=8&&!S.pending){ if(!vul){ nextVul=0; return; }
+  coachTip('vul',rectOf('#vul'),`<b>${esc(T.vul[0].toUpperCase()+T.vul.slice(1))}!</b> Tap it before it gets away for a bonus of credits. One flies past every minute or two.`,{untilGone:1,gap:12000}); return; }
+ // 2 an enemy gunship, normally from battle 4 on
+ if(want('air')&&tp.vul&&S.st.clicks>=20&&!S.pending&&!S.boss){ const n=SCENE.airDemo(); if(!n){ tp.air=1; return; }
+  coachTip('air',()=>{ const p=SCENE.airPos(), f=$('#fig').getBoundingClientRect(); return p?{left:f.left+p.x-40,top:f.top+p.y-26,width:80,height:52,right:f.left+p.x+40,bottom:f.top+p.y+26}:null; },
+   `<b>${esc(n)}</b> attack your troops from the air. Tap them a few times to shoot them down for a bounty. From the fourth battle on, they come regularly.`,{untilGone:1}); return; }
+ // 3 rapid fire
+ if(want('focus')&&HEAT.rate>=4&&S.st.clicks>=25&&(tp.vul||KF())){ coachTip('focus',rectOf('.r.fp'),'<b>Tap fast to heat up your fire.</b> The faster you shoot, the more damage each shot does, and the meter glows, burns, then turns blue and purple. Keep it burning for 10 seconds or more and your credit income rises too.'); return; }
+ // 4 commanders
+ if(want('boss')&&S.boss&&now()-(S.boss.id||0)>4500){ coachTip('boss',rectOf('.hpbar'),`<b>${esc(T.bossA[0].toUpperCase()+T.bossA.slice(1))} has taken the field.</b> When a challenge appears, tap the targets to break one pip of their guard; while guarded they take little damage. Beat them before the timer runs out, or your line is pushed back and you try again.`); return; }
+ // 5 hero abilities
+ if(want('abil')&&$('#abil .ab')){ coachTip('abil',rectOf('#abil'),'<b>Hero abilities.</b> Tap one to unleash it, then it recharges. With a keyboard, the keys 1 to 9 work too.'); return; }
+ // 6 a hero to recruit
+ if(want('jedi')&&$('#tabs [data-t="jedi"] .dot.on')){ coachTip('jedi',tabRect('jedi'),`<b>A new ${esc(T.hero)} can join you.</b> Recruit them in the ${esc(T.heroTab)} tab: each level makes your whole army stronger.`); return; }
+ // 7 upgrades
+ if(want('upg')&&$('#tabs [data-t="upg"] .dot.on')){ coachTip('upg',tabRect('upg'),'<b>Upgrades are ready.</b> Each one makes a unit type much stronger, and promotions also change how they look. A blue dot on a tab means something there is ready.'); return; }
+ // 8 orders and operations
+ if(want('ops')&&$('#tabs [data-t="ops"] .dot.on')){ coachTip('ops',tabRect('ops'),'<b>Ops.</b> High Command orders pay extra credits for things you do anyway, and special operations send squads on missions while you fight. Check it now and then.'); return; }
+ // 9 regrouping for kyber
+ if(want('kyber')&&G.canPrestige(S)&&G.kyGain(S)>=5){ coachTip('kyber',tabRect('arch'),`<b>Stuck on a battle?</b> In the Archives you can ${esc(T.pres.toLowerCase())}: the campaign starts again, but you keep kyber crystals, and each one adds firepower for good. A few runs is how the war is won.`); return; }
+}
+setInterval(()=>{ if(S) tipsWatch(); },500);
 /* ---------- eras: replay this one, or start the next with a full reset ---------- */
 function eraText(){
  $('#bT').textContent=T.title; const nd=Object.keys(S.eraDone||{}).length; $('#bS').textContent=T.sub+(nd?` · ${'★'.repeat(nd)}`:'');

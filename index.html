@@ -2147,7 +2147,7 @@ const REG={
  inf:{mwar:['m_war',28,'clone'],mhvy:['m_heavy',24,'heavy'],mjet:['m_jet',30,'arc'],mrkt:['m_rocket',26,'atrt'],mprot:['m_prot',28,'cmd'],mflm:['m_flame',24,'atrt'],mchmp:['m_champ',26,'cmd'],
   tstm:['t_storm',28,'clone'],tsct:['t_scout',30,'arc'],tdth:['t_death',27,'cmd'],tngt:['t_night',26,'clone'],
   smrc:['s_merc',28,'clone'],sbrt:['s_brute',24,'heavy'],sdw:['s_dw',28,'clone'],sdwj:['s_dwj',30,'arc'],sbsn:['s_bsun',27,'cmd'],spyk:['s_pyke',28,'clone'],shut:['s_hutt',24,'heavy'],ssup:['s_super',28,'cmd']},
- veh:{t_atst:{fw:1.3,mul:.9,sp:12,min:1,role:'jugg'},t_atat:{fw:3.2,mul:.8,sp:6,role:'atte'}},
+ veh:{t_atst:{fw:2.32,mul:1.948,sp:12,min:1,role:'jugg'},t_atat:{fw:4.6,mul:1.59,sp:6,role:'atte'}},
  fly:{m_fang:1,s_gaunt:1,t_tie:1,t_tiei:1,t_tied:1},
  en:{mc:['e_clan',2,'#7fd0ff',['#b8502a','#5a3a2a','#8a7a6a']],mch:['e_clanh',3,'#7fd0ff',['#8a3a2a','#3a2a2a','#a89a8a']],mp:['e_prot',2,'#7fd0ff',['#c8c8c8','#5a5a5a','#8a8a8a']],
   rtr:['e_rtroop',1,'#ff8a4a',['#c8a46a','#5a4a3a','#8a7a5a']],rhv:['e_rheavy',2,'#ff8a4a',['#6a6a4a','#3a3a2a','#a89a6a']],
@@ -3648,8 +3648,10 @@ function drawArrival(v,draw){ const a=v.arr; if(a>=1){ draw(v.x); return; } if(v
  Past the last rank the rest form massed reserve columns along the horizon (each cluster stands for many).
  New purchases run (or stride) in from the left edge to their place. */
 const GFIG=new Set(['cg','clone','heavy','atrt','cmd','arc','atte','jugg','spha','atot','atap','barc','atxt','tx130','a5','rtroop','rheavy','wook','pathf','rcmd','speeder','atst','snow','df9','t2b','ion','ratat','fst','fhv','ftread','ffl','fjt','fsi','fatst','fsnow','ftrans','fuatt','fathh','fatm6']);
-const VEHK={ftread:{fw:1.1,mul:1,sp:40,min:0},fatst:{fw:1.3,mul:.9,sp:12,min:1},fsnow:{fw:1.6,mul:.9,sp:30,min:1},ftrans:{fw:1.9,mul:.85,sp:14,min:1},fuatt:{fw:1.9,mul:.85,sp:10,min:1},fathh:{fw:2.4,mul:.7,sp:5},fatm6:{fw:3.2,mul:.8,sp:6},speeder:{fw:1.1,mul:1,sp:44,min:0},atst:{fw:1.3,mul:.9,sp:12,min:1},snow:{fw:1.6,mul:.9,sp:30,min:1},df9:{fw:1.1,mul:.9,sp:8,min:1},t2b:{fw:1.9,mul:.85,sp:18,min:1},ion:{fw:1.9,mul:.7,sp:5},ratat:{fw:3.2,mul:.8,sp:6},atte:{fw:2.2,mul:1,sp:7},jugg:{fw:2.2,mul:.85,sp:10},spha:{fw:2.6,mul:.9,sp:6},barc:{fw:1.1,mul:1,sp:44,min:0},atxt:{fw:1.3,mul:1,sp:12,min:1},tx130:{fw:1.9,mul:1,sp:18,min:1},atot:{fw:3.2,mul:1,sp:6},atap:{fw:1.9,mul:1,sp:7},a5:{fw:3.6,mul:1,sp:6}};
+/* mul sets each vehicle's size: compressed real proportions against a clone trooper (an AT-RT ~1.35x, AT-ST ~2x, AT-AT ~3x a clone; bikes a little under) */
+const VEHK={ftread:{fw:1.57,mul:1.61,sp:40,min:0},fatst:{fw:1.69,mul:1.278,sp:12,min:1},fsnow:{fw:2.18,mul:1.357,sp:30,min:1},ftrans:{fw:2.99,mul:1.555,sp:14,min:1},fuatt:{fw:2.45,mul:1.194,sp:10,min:1},fathh:{fw:2.74,mul:0.835,sp:5},fatm6:{fw:3.95,mul:1.06,sp:6},speeder:{fw:2.57,mul:3.103,sp:44,min:0},atst:{fw:2.32,mul:1.948,sp:12,min:1},snow:{fw:4.45,mul:3.522,sp:30,min:1},df9:{fw:2.19,mul:2.25,sp:8,min:1},t2b:{fw:4.6,mul:2.922,sp:18,min:1},ion:{fw:3.83,mul:1.782,sp:5},ratat:{fw:4.6,mul:1.348,sp:6},atte:{fw:3.01,mul:1.518,sp:7},jugg:{fw:3.37,mul:1.504,sp:10},spha:{fw:3.99,mul:1.593,sp:6},barc:{fw:2.51,mul:3,sp:44,min:0},atxt:{fw:1.84,mul:1.593,sp:12,min:1},tx130:{fw:4.58,mul:3.235,sp:18,min:1},atot:{fw:3.71,mul:1.22,sp:6},atap:{fw:2.68,mul:1.582,sp:7},a5:{fw:4.6,mul:1.386,sp:6}};
 const INFSP={fst:28,fhv:24,ffl:24,fjt:30,fsi:27,cg:28,clone:28,heavy:24,arc:30,cmd:27,atrt:17,rtroop:28,rheavy:24,wook:26,pathf:30,rcmd:27};
+const SIZE={atrt:1.35,wook:1.12,shut:1.06,sbrt:1.05}, sz=k=>SIZE[k]||1;
 const INFN={fst:'f_storm',fhv:'f_heavy',ffl:'f_flame',fjt:'f_jet',fsi:'f_sith',cg:'clone',clone:'clone',heavy:'heavy',arc:'arc',cmd:'commando',atrt:'atrt',rtroop:'r_trooper',rheavy:'r_heavy',wook:'r_wook',pathf:'r_pathf',rcmd:'r_cmdo'};
 /* rebel units borrow the signature moves of their clone-era counterparts */
 const ROLE={fst:'clone',fhv:'heavy',ffl:'atrt',fjt:'arc',fsi:'cmd',fatst:'jugg',fsnow:'jugg',ftrans:'atte',fuatt:'atte',fatm6:'atte',flander:'laat',fathh:'spha',cg:'clone',rtroop:'clone',rheavy:'heavy',wook:'atrt',pathf:'arc',rcmd:'cmd',t2b:'atte',ratat:'atte',atst:'jugg',snow:'jugg',uwing:'laat',ion:'spha'};
@@ -3719,9 +3721,9 @@ function armyStep(dt){ if(!AR.bands) return; let settled=false;
   if(s>=1){ e.x=e.tx; e.fy=e.tfy; e.z=e.tz; e.st='idle'; if(e.b>=5) settled=true; } }
  for(const v of (AR.flyers||[])){ if(v.st!=='run') continue; v.x+=Math.max(30,(v.tx-v.x)*1.6)*dt; if(v.x>=v.tx){ v.x=v.tx; v.st='idle'; } }
  if(AR.run){ for(const r of AR.run){ if(r.delay>0){ r.delay-=dt; continue; } r.x+=(r.drop?-1:1)*PX*9*dt; } const lim=W*.02+AR.massW; const before=AR.run.length; AR.run=AR.run.filter(r=>r.drop?r.x>lim:r.x<lim); if(AR.run.length!==before) settled=true; }
- for(const e of E.allies) e.y=e.fy-16*PX*e.z;
+ for(const e of E.allies) e.y=e.fy-16*PX*e.z*sz(e.k);
  for(const v of E.cap){ if(v.fly) continue; const V=VEHK[v.k], kk=.82*v.z/.78*V.mul; v.s=PX/3*.95*kk; v.y=v.fy-PX*2.6*v.z-PX*5*kk; }
- for(const e of E.deep){ if(e.veh){ const kk=.82*e.z/.78*VEHK[e.k].mul; e.s=PX/3*.95*kk; e.y=e.fy-PX*2.6*e.z-PX*5*kk; } else e.y=e.fy-16*PX*e.z; }
+ for(const e of E.deep){ if(e.veh){ const kk=.82*e.z/.78*VEHK[e.k].mul; e.s=PX/3*.95*kk; e.y=e.fy-PX*2.6*e.z-PX*5*kk; } else e.y=e.fy-16*PX*e.z*sz(e.k); }
  if(settled) AR.dirty=true;
  AR.bakeT-=dt; if(AR.dirty&&AR.bakeT<=0){ armyBake(); AR.bakeT=.35; } }
 /* scaled + hazed sprite cache, so hundreds of small far-off figures stay cheap to draw */
@@ -3731,7 +3733,7 @@ function zImg(s0,z,hz){ let m=ZC.get(s0); if(!m){ m={}; ZC.set(s0,m); } const zq
  let img=src.hi||src; while(img.width>w*2.2){ const t=document.createElement('canvas'); t.width=Math.max(w,Math.round(img.width/2)); t.height=Math.max(h,Math.round(img.height/2)); const x=t.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(img,0,0,t.width,t.height); img=t; }
  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(img,0,0,w,h);
  return m[key]={c,w:s0.width*zq,h:s0.height*zq}; }
-function drawFig(e,x,y,frame){ const s0=sprOf(e,frame); if(!s0) return; const zi=zImg(s0,e.z,e.hz); ctx.drawImage(zi.c,Math.round(x),Math.round(y),zi.w,zi.h); }
+function drawFig(e,x,y,frame){ const s0=sprOf(e,frame); if(!s0) return; const zi=zImg(s0,e.z*sz(e.k),e.hz); ctx.drawImage(zi.c,Math.round(x),Math.round(y),zi.w,zi.h); }
 /* the far ranks and reserve columns are baked into one layer and redrawn only when something settles */
 function armyBake(){ AR.dirty=false; const d=DPR(); if(!AR.layer) AR.layer=document.createElement('canvas'); const L=AR.layer; if(L.width!==W*d||L.height!==H*d){ L.width=W*d; L.height=H*d; }
  const x=L.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,W,H); const keep=ctx; ctx=x;
@@ -4432,7 +4434,7 @@ function drawEn(e,s,z){ ctx.save();
 function drawRes(a){ const sp=W*.018, span=W*.74, x=((a.x+W*.12+E.t*sp)%span+span)%span-W*.12;
  if(a.veh){ const k=.3*.82/.78, fy=laneF(5)-PX*1; ctx.globalAlpha=.8; A.atte(ctx,x,fy-PX*5*k,PX/3*.95*k); ctx.globalAlpha=1; return; }
  const s0=sprOf(a); if(!s0) return; const bob=Math.abs(Math.sin(E.t*7+a.ph))*PX*.25; dZ(hazed(s0,a.hz),Math.round(x),Math.round(a.y-bob),a.z); }
-function drawAlly(a){ const fr=walkFrame(a), s0=sprOf(a,fr); if(!s0) return; const z=a.z||1, s=hazed(s0,a.hz), ox=Math.round(a.x-(a.rc?PX*.7*z:0)), oy=Math.round(a.y-bobOf(a)-(E.cheer>0?Math.abs(Math.sin(E.t*9+a.ph))*PX*2.4*z*Math.min(1,E.cheer):0));
+function drawAlly(a){ const fr=walkFrame(a), s0=sprOf(a,fr); if(!s0) return; const z=(a.z||1)*sz(a.k), s=hazed(s0,a.hz), ox=Math.round(a.x-(a.rc?PX*.7*z:0)), oy=Math.round(a.y-bobOf(a)-(E.cheer>0?Math.abs(Math.sin(E.t*9+a.ph))*PX*2.4*z*Math.min(1,E.cheer):0));
  if(z<.99&&!(a.hit>0)){ const zi=zImg(s0,z,a.hz); ctx.drawImage(zi.c,ox,oy,zi.w,zi.h); return; }
  dZ(s,ox,oy,z); if(a.hit>0){ ctx.globalAlpha=a.hit*4; ctx.globalCompositeOperation='lighter'; dZ(s,ox,oy,z); ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1; } }
 function draw(){
@@ -4581,9 +4583,15 @@ const SFX=(()=>{
   return ac; }
  // iOS: a looping silent <audio> switches the page into "playback" so the ringer/silent switch no longer mutes Web Audio
  function iosUnlock(){ try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
-  if(silent) return; try{ silent=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA='); silent.loop=true; silent.volume=0; silent.setAttribute('playsinline',''); const p=silent.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
- function wake(){ const a=make(); if(!a) return null; if(a.state!=='running'){ try{ const p=a.resume(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} } return a; }
- function unlock(){ iosUnlock(); const a=wake(); if(a&&a.state!=='running'){ // play a 1-sample buffer inside the gesture, the classic unlock
+  if(silent){ if(silent.paused){ try{ const p=silent.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} } return; }   // iOS pauses it when the app goes to the background
+  try{ silent=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA='); silent.loop=true; silent.volume=0; silent.setAttribute('playsinline',''); const p=silent.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+ /* iOS can leave a context "interrupted" (or stuck suspended) after the app was in the background, and it never resumes:
+    throw it away and build a new one inside the player's next tap (music rebuilds its own graph when it sees the new context) */
+ let stuck=0;
+ function fresh(){ try{ if(ac&&ac.state!=='closed') ac.close(); }catch(e){} ac=null; bus=null; stuck=0; SFX.gen=(SFX.gen||0)+1; return make(); }
+ function wake(){ let a=make(); if(!a) return null; if(a.state==='interrupted'||a.state==='closed') a=fresh();
+  if(a&&a.state!=='running'){ try{ const p=a.resume(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} } return a; }
+ function unlock(){ iosUnlock(); let a=wake(); if(a&&a.state==='running') stuck=0; else if(a&&++stuck>=2) a=fresh(); if(a&&a.state!=='running'){ // play a 1-sample buffer inside the gesture, the classic unlock
    try{ const s=a.createBufferSource(); s.buffer=a.createBuffer(1,1,22050); s.connect(a.destination); s.start(0); }catch(e){} } return a; }
  let hushed=false;
  const ok=()=>on&&!hushed&&ac&&ac.state==='running';
@@ -4671,7 +4679,9 @@ const MUSIC=(()=>{
    [[0,60,4],[4,63,4],[8,67,8],[16,72,8],[24,70,8]],[[0,68,8],[8,65,8],[16,63,8],[24,60,8]],[[0,61,6],[6,65,2],[8,68,8],[16,65,4],[20,61,4],[24,60,8]],[[0,59,8],[8,62,8],[16,67,8],[24,55,8]]]};
  function theme(i){ const t=i===2?TH2:i?TH1:TH0; BPM=t.bpm; S16=60/BPM/4; CH=t.ch; MEL=t.mel; }
  function graph(){
-  if(out) return true; ac=SFX.raw(); if(!ac) return false;
+  if(out&&ac===SFX.raw()) return true;
+  if(out){ out=null; playing=false; clearInterval(timer); vic=null; }   // the sound context was rebuilt (see SFX.fresh)
+  ac=SFX.raw(); if(!ac) return false;
   out=ac.createGain(); out.gain.value=0; out.connect(SFX.master||ac.destination);
   // a soft echo for a sense of space
   const d=ac.createDelay(1), fb=ac.createGain(), lp=ac.createBiquadFilter(); d.delayTime.value=.31; fb.gain.value=.28; lp.type='lowpass'; lp.frequency.value=1400;
@@ -6816,6 +6826,7 @@ function setHud(){ document.documentElement.style.setProperty('--hud',$('#hud').
 new ResizeObserver(setHud).observe($('#hud'));
 document.addEventListener('visibilitychange',()=>{ MUSIC.pause(document.hidden); if(document.hidden) persist(); else { lastT=performance.now(); } });
 addEventListener('pagehide',persist);
+addEventListener('pageshow',()=>{ try{ SFX.unlock(); MUSIC.unlock(); }catch(e){} });   // back from the background: wake the sound (iOS finishes it on the next tap)
 
 function start(data){
  S=loadSaved(data); FIELD.init(()=>S,persist); window.__gai={get S(){ return S; }};   // read-only handle for automated tests

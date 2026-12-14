@@ -5032,6 +5032,14 @@ const Livery=(()=>{
   }
   c.restore()
  }
+ /* where the figure actually is inside its frame (cached per image) */
+ const FIGB=new WeakMap()
+ function figBox(img){ let f=FIGB.get(img); if(f)return f
+  const w=img.width,h=img.height,c=make(w,h),a=c.getContext('2d');a.drawImage(img,0,0)
+  let d;try{d=a.getImageData(0,0,w,h).data}catch(e){f={l:w*.3,r:w*.7,t:h*.05,b:h*.98};FIGB.set(img,f);return f}
+  let l=w,r=0,t=h,b=0
+  for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2)if(d[(y*w+x)*4+3]>60){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y}
+  f=r>l?{l,r,t,b}:{l:w*.3,r:w*.7,t:h*.05,b:h*.98};FIGB.set(img,f);return f }
  function render(id,img,p,vehicle,level=0){
   let c=make(img.width,img.height),a=c.getContext('2d'),w=c.width,h=c.height
   let base=id.replace(/_(r[12]|w[12])$/,'').replace(/_p$/,'')
@@ -5078,11 +5086,14 @@ const Livery=(()=>{
   }
   a.restore()
   if(!vehicle&&p.kama!=='None'&&base!=='r_wook'){
-   a.save();a.scale(w/240,h/320);a.globalCompositeOperation='destination-over'
-   a.fillStyle='#233043';a.strokeStyle=p.primary;a.lineWidth=4
+   // the kama hangs from the trooper's own belt: measured from the figure, so it fits every sprite and pose
+   const f=figBox(img),fw=f.r-f.l,fh=f.b-f.t,hx=(SPRITES[id]||SPRITES[base]||{}).head,cx=hx?hx[0]/12*w:(f.l+f.r)/2
+   const belt=f.t+fh*.5,len=fh*(p.kama==='Long'?.3:.2),half=fw*.2
+   a.save();a.globalCompositeOperation='destination-over';a.globalAlpha=.95
+   a.fillStyle=p.primary;a.strokeStyle=p.trim;a.lineWidth=Math.max(1,w/120)
    for(let i of [-1,1]){
-    a.beginPath();a.moveTo(114+i*18,180);a.lineTo(114+i*35,189)
-    a.lineTo(109+i*43,p.kama==='Long'?265:237);a.lineTo(109+i*6,229);a.closePath();a.fill();a.stroke()
+    a.beginPath();a.moveTo(cx+i*half*.35,belt);a.lineTo(cx+i*half*1.05,belt+fh*.01)
+    a.lineTo(cx+i*half*1.25,belt+len);a.lineTo(cx+i*half*.45,belt+len*.92);a.closePath();a.fill();a.stroke()
    }
    a.restore()
   }
@@ -5727,10 +5738,11 @@ function workshop(){
  <div class="fActions"><button class="fGold" id="fCommit">Save & equip</button><button id="fFactory">Use campaign colors</button></div><p aria-live="polite" id="fSaved"></p></div></div>`
  let id=available[0]
  function preview(){
-  let im=ART.IMG[id]?.img;if(!im)return
+  const ui=G.UNITS.findIndex(u=>Livery.infantry[u.k]===id||u.k===id),shown=ui>=0&&G.promoted(state(),ui)&&ART.IMG[id+'_p']?id+'_p':id
+  let im=ART.IMG[shown]?.img;if(!im)return
   let a=$('#fExample').getContext('2d'),v=MODEL_DATA[id].group!=='Troops'
   a.clearRect(0,0,820,490)
-  let img=Livery.render(id,im,p,v,age),z=Math.min(730/img.width,438/img.height)
+  let img=Livery.render(shown,im,p,v,age),z=Math.min(730/img.width,438/img.height)
   a.drawImage(img,410-img.width*z/2,240-img.height*z/2,z*img.width,z*img.height)
   Livery.badge(a,p,80,80,88)
   a.fillStyle='#e3edf2';a.font='600 22px system-ui';a.fillText(p.name||'Campaign legion',22,469,776)

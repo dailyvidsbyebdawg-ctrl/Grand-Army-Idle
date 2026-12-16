@@ -608,6 +608,13 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
 @keyframes coachSwipe{0%,100%{transform:translateX(-6px)}50%{transform:translateX(10px)}}
 @media (prefers-reduced-motion:reduce){.coachArrow,.coachTip .swipe{animation:none}}
 
+/* online leaderboard (Records) */
+.lb{margin:14px 0}.lb .row{display:flex;gap:8px;flex-wrap:wrap}.lb input{flex:1 1 160px;min-height:40px;background:#12151a;border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:0 10px;font:inherit}
+.lbsort{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.lblist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.lblist li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);font-size:14px}
+.lblist li:first-child{border-top:0}.lblist li.me{background:#2a2410}.lblist .rk{color:var(--gold);font-weight:800}.lblist .nm b{display:block}.lblist .nm small{color:var(--dim)}.lblist .v{font-weight:700;text-align:right}
+
 </style>
 </head>
 <body>
@@ -712,6 +719,14 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
   <div class="panel" id="p-rec" role="tabpanel" hidden>
    <div class="bar farch"><span class="grow">The Holocron holds every unit, hero and commander you have met. Alliances pair heroes for permanent bonuses and rivalries.</span><button class="btn" data-f="gallery">Holocron</button><button class="btn" data-f="bonds">Alliances &amp; rivalries <span id="bondCount"></span></button></div>
    <table class="stats"><tbody id="stats"></tbody></table>
+   <div class="lb" id="lb" hidden>
+    <h3 class="colh">Leaderboard</h3>
+    <div class="lbjoin" id="lbJoin"><p class="note">Join with a name of your choice to post your progress. Only that name and your game stats are shared.</p>
+     <div class="row"><input id="lbName" maxlength="16" placeholder="Commander name" autocomplete="off" aria-label="Leaderboard name"><button class="btn gold" id="lbGo">Join the leaderboard</button></div></div>
+    <div class="seg lbsort" id="lbSort"><button data-s="progress" aria-pressed="true">Furthest</button><button data-s="kyber">Kyber</button><button data-s="credits">Credits</button><button data-s="medals">Medals</button><button data-s="streak">Fire streak</button></div>
+    <ol class="lblist" id="lbList"><li class="note">Loading…</li></ol>
+    <p class="note" id="lbNote"></p>
+   </div>
    <div class="set">
     <h3 class="colh">Battlefield</h3><div id="fieldOpts"></div><span id="fieldTime" hidden></span>
     <div class="row"><button class="btn" id="sciSet">Numbers: short</button><button class="btn" id="fxSet">Effects: full</button></div>
@@ -5866,7 +5881,7 @@ function handle(ev,quiet){
    addLog(`<b>${esc(C.p)} liberated.</b> ${esc(C.win)}`,'w');
    if(!quiet){ SFX.chime(); SFX.hush(true); MUSIC.victory(); SCENE.victory(C.p,C.m); if(S.pending) setTimeout(showTravel,3400); }
    built.camp=0;
-  } else if(e.t==='arrive'){
+  } else if(e.t==='arrive'){ lbSubmit(true);
    const C=CAMPS[e.k]; addLog(`<b>The fleet drops out of hyperspace at ${esc(C.p)}.</b> ${esc(C.brief)}`,'w');
    HEROES.filter(h=>h.req===e.k&&legOk(h)).forEach(h=>addLog(`<b>${esc(h.name)}</b> is ready to join the war. Recruit in the ${esc(T.heroTab)} tab.`,'w'));
    built={}; SCENE.reset(); G.opsRefill(S); built.ops=0;
@@ -5951,7 +5966,7 @@ const MEDAL='<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M10 1h6l-3 13h
 /* ---------- tabs ---------- */
 $$('#tabs [data-t]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
 $('#tabs').addEventListener('keydown',e=>{ if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft') return; const bs=$$('#tabs [data-t]'), i=bs.findIndex(b=>b.dataset.t===tab); const n=bs[(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length]; setTab(n.dataset.t); n.focus(); });
-function setTab(t){ if(t==='rec') FIELD.options($('#fieldOpts')); tab=t; $$('#tabs [data-t]').forEach(b=>{ b.setAttribute('aria-selected',b.dataset.t===t); b.tabIndex=b.dataset.t===t?0:-1; }); $$('.panel').forEach(p=>p.hidden=p.id!=='p-'+t); built[t]=0; refresh(true); }
+function setTab(t){ if(t==='rec'){ FIELD.options($('#fieldOpts')); lbRender(); lbLoad(); } tab=t; $$('#tabs [data-t]').forEach(b=>{ b.setAttribute('aria-selected',b.dataset.t===t); b.tabIndex=b.dataset.t===t?0:-1; }); $$('.panel').forEach(p=>p.hidden=p.id!=='p-'+t); built[t]=0; refresh(true); }
 
 /* ---------- Army ---------- */
 $('#buyAmt').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; S.opt.buy=b.dataset.n; refresh(true); });
@@ -6538,6 +6553,36 @@ function tipsWatch(){
  if(want('kyber')&&G.canPrestige(S)&&G.kyGain(S)>=5){ coachTip('kyber',tabRect('arch'),`<b>Stuck on a battle?</b> In the Archives you can ${esc(T.pres.toLowerCase())}: the campaign starts again, but you keep kyber crystals, and each one adds firepower for good. A few runs is how the war is won.`); return; }
 }
 setInterval(()=>{ if(S) tipsWatch(); },500);
+/* ---------- online leaderboard ----------
+   Talks to a Supabase project (see LEADERBOARD_SETUP.md): an RPC that upserts your row (a secret only your device knows protects it)
+   and a read-only view. Hidden entirely until LB_CONF is filled in. Opt-in: nothing is sent until the player joins with a name. */
+const LB_CONF=globalThis.LB_OVERRIDE||{url:'',key:''};
+const LB={sort:'progress',last:0,rows:null,err:''};
+const lbOn=()=>!!(LB_CONF.url&&LB_CONF.key);
+function lbHeaders(){ return {apikey:LB_CONF.key,Authorization:'Bearer '+LB_CONF.key,'Content-Type':'application/json'}; }
+function lbIdent(){ const o=S.opt; if(!o.lbId){ const r=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).map(v=>v.toString(16)).join(''); o.lbId=r(); o.lbSecret=r()+r(); } return o; }
+/* what goes on the board: the main war (even while a challenge is parked), never anything personal */
+function lbStats(){ const W=S.parked&&G.isCh(S)?S.parked:S, eras=Object.keys(S.eraDone||{}).length, e=W.era|0, D=G.ERAS[e]||G.ERAS[0];
+ const total=(D.CAMPS||[]).length||20, camp=Math.min(W.camp|0,total);
+ return {era:D.short||D.n,stage:W.ended?`${D.short||D.n} · won`:`${D.short||D.n} · battle ${Math.min(camp+1,total)} of ${total}`,progress:eras*100+camp,
+  credits:Math.floor(Math.max(S.total||0,W.total||0)),kyber:Math.floor(W.kyber||0),medals:Object.keys(S.ach||{}).length,streak:Math.round(S.st.streak||0),wins:(W.st&&W.st.wins)|0,
+  play:Math.round(S.st.play||0),sides:Object.keys(S.chDone||{}).length}; }
+async function lbSubmit(force){ if(!lbOn()||!S.opt.lbName) return; const t=now(); if(!force&&t-LB.last<180000) return; LB.last=t; const o=lbIdent(), s=lbStats();
+ try{ const r=await fetch(LB_CONF.url+'/rest/v1/rpc/submit_score',{method:'POST',headers:lbHeaders(),body:JSON.stringify({p_id:o.lbId,p_secret:o.lbSecret,p_name:o.lbName,p_era:s.era,p_stage:s.stage,p_progress:s.progress,p_credits:s.credits,p_kyber:s.kyber,p_medals:s.medals,p_streak:s.streak,p_wins:s.wins,p_play:s.play,p_sides:s.sides})});
+  if(!r.ok){ const j=await r.json().catch(()=>({})); LB.err=/taken/.test(j.message||'')?'That name is taken: choose another in Records.':'Could not post your score right now.'; if(/taken/.test(j.message||'')){ S.opt.lbName=''; persist(); } } else LB.err=''; }
+ catch(e){ LB.err='Offline: your score will be posted later.'; } if(tab==='rec') lbLoad(); else lbRender(); }
+const LB_COL={progress:r=>'',kyber:r=>fmt(r.kyber),credits:r=>fmt(r.credits),medals:r=>String(r.medals),streak:r=>r.streak?fmtT(r.streak):'—'};
+async function lbLoad(){ if(!lbOn()) return; const order={progress:'progress.desc,credits.desc',kyber:'kyber.desc',credits:'credits.desc',medals:'medals.desc',streak:'streak.desc'}[LB.sort];
+ try{ const r=await fetch(LB_CONF.url+'/rest/v1/leaderboard?select=id,name,era,stage,progress,credits,kyber,medals,streak,wins&order='+order+'&limit=50',{headers:lbHeaders()}); LB.rows=r.ok?await r.json():null; if(!r.ok) LB.err='The leaderboard is not reachable right now.'; }
+ catch(e){ LB.rows=null; LB.err='The leaderboard is not reachable right now.'; } lbRender(); }
+function lbRender(){ const box=$('#lb'); if(!box) return; box.hidden=!lbOn(); if(!lbOn()) return;
+ $('#lbJoin').hidden=!!S.opt.lbName; $$('#lbSort button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===LB.sort));
+ const col=LB_COL[LB.sort], me=S.opt.lbId;
+ $('#lbList').innerHTML=!LB.rows?'<li class="note">Loading…</li>':LB.rows.length?LB.rows.map((r,i)=>`<li class="${r.id===me?'me':''}"><span class="rk">${i+1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.stage)}</small></span><span class="v">${esc(col(r))}</span></li>`).join(''):'<li class="note">No one is on the board yet. Be the first.</li>';
+ $('#lbNote').textContent=LB.err||(S.opt.lbName?`You are on the board as ${S.opt.lbName}. Your progress posts after each battle and every few minutes.`:''); }
+$('#lbGo')?.addEventListener('click',()=>{ const n=($('#lbName').value||'').trim().replace(/\s+/g,' '); if(!/^[\w .'-]{3,16}$/.test(n)){ $('#lbNote').textContent="Use 3 to 16 letters, numbers, spaces or - . ' _"; return; } S.opt.lbName=n; persist(); lbSubmit(true); lbRender(); });
+$('#lbSort')?.addEventListener('click',e=>{ const b=e.target.closest('[data-s]'); if(!b) return; LB.sort=b.dataset.s; LB.rows=null; lbRender(); lbLoad(); });
+setInterval(()=>{ if(S&&!document.hidden) lbSubmit(false); },60000);
 /* ---------- eras: replay this one, or start the next with a full reset ---------- */
 function eraText(){
  $('#bT').textContent=T.title; const nd=Object.keys(S.eraDone||{}).length; $('#bS').textContent=T.sub+(nd?` · ${'★'.repeat(nd)}`:'');
@@ -6931,7 +6976,17 @@ dogfight:{dur:45,hint:'Drag to steer your ARC-170; its guns fire on their own. D
 
 function setHud(){ document.documentElement.style.setProperty('--hud',$('#hud').offsetHeight+'px'); }
 new ResizeObserver(setHud).observe($('#hud'));
-document.addEventListener('visibilitychange',()=>{ MUSIC.pause(document.hidden); if(document.hidden) persist(); else { lastT=performance.now(); } });
+/* iOS can throw away the pixels of off-screen canvases while the app sits in the background. The battlefield is drawn from
+   such caches (sprites cut from the atlas, the backdrop, the far ranks), so it came back blank until the next battle rebuilt them.
+   A small marker canvas tells us when that has happened: then save and reload the graphics. */
+const GFX=(()=>{ const c=document.createElement('canvas'); c.width=c.height=4; const x=c.getContext('2d'); x.fillStyle='#ff0000'; x.fillRect(0,0,4,4); return c; })();
+function gfxLost(){ try{ if(GFX.getContext('2d').getImageData(1,1,1,1).data[0]<200) return true;
+  const e=ART.IMG&&ART.IMG.clone; if(e&&e.img&&e.img.getContext){ const im=e.img, d=im.getContext('2d').getImageData(0,0,im.width,im.height).data; let a=0; for(let i=3;i<d.length;i+=64) a+=d[i]; if(a===0) return true; }
+  const cv=$('#cv'), cx=cv&&cv.getContext('2d'); if(cx&&cx.isContextLost&&cx.isContextLost()) return true; }catch(e){} return false; }
+function gfxCheck(){ if(document.hidden||!S) return; if(gfxLost()){ persist(); location.reload(); } }
+$('#cv')?.addEventListener('contextlost',()=>persist()); $('#cv')?.addEventListener('contextrestored',()=>{ persist(); location.reload(); });
+document.addEventListener('visibilitychange',()=>{ MUSIC.pause(document.hidden); if(document.hidden) persist(); else { lastT=performance.now(); setTimeout(gfxCheck,300); } });
+addEventListener('pageshow',()=>setTimeout(gfxCheck,300));
 addEventListener('pagehide',persist);
 addEventListener('pageshow',()=>{ try{ SFX.unlock(); MUSIC.unlock(); }catch(e){} });   // back from the background: wake the sound (iOS finishes it on the next tap)
 

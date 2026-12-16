@@ -636,7 +636,14 @@ body.land:not(.landOpen) #abil{position:fixed;z-index:35;left:max(8px,env(safe-a
 body.land:not(.landOpen) #abil .ab{pointer-events:auto;min-height:0;padding:6px 10px;font-size:12px;max-width:160px;background:rgba(20,23,30,.88)}
 body.land:not(.landOpen) #abil .ab small{font-size:10px}
 body.land:not(.landOpen) .toasts,body.land:not(.landOpen) #toasts{z-index:42}
-body.land:not(.landOpen) .toasts{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}
+/* full-screen battlefield: notices shrink to one small see-through card in the top-right corner, and wait out commander fights */
+body.land:not(.landOpen) .toasts{top:calc(env(safe-area-inset-top) + 40px);bottom:auto;right:max(8px,env(safe-area-inset-right));max-width:min(230px,32vw);pointer-events:none;gap:4px}
+body.land:not(.landOpen) .toast{padding:5px 9px;font-size:11px;line-height:1.3;opacity:.82;background:rgba(30,34,42,.86);box-shadow:none}
+body.land:not(.landOpen) .toast b{font-size:12px}
+body.land:not(.landOpen) .toast .btn{pointer-events:auto;padding:3px 8px;font-size:11px;min-height:0;margin-top:3px}
+body.land:not(.landOpen) .toast .sw{display:none}
+body.land:not(.landOpen) .toasts .toast:not(:last-child){display:none}
+body.land.fightOn:not(.landOpen) .toasts{display:none}
 
 /* ---------- arrival cinematic: the new map pans past in letterbox while the briefing and radio play ---------- */
 .cine{position:fixed;inset:0;z-index:70;background:#000;overflow:hidden;cursor:pointer;animation:cineIn .5s ease}
@@ -6663,7 +6670,7 @@ function landApply(){ if(!S) return; const on=LANDQ.matches&&!S.opt.landOff, b=d
 $('#landTog')?.addEventListener('click',()=>{ const b=document.body; b.classList.toggle('landOpen'); if(!b.classList.contains('landOpen')) scrollTo(0,0); landApply(); });
 $('#landSet')?.addEventListener('click',()=>{ S.opt.landOff=S.opt.landOff?0:1; persist(); landApply(); });
 LANDQ.addEventListener?.('change',landApply); addEventListener('resize',landApply);
-setInterval(()=>{ if(!S||!document.body.classList.contains('land')) return; for(const [a,b] of [['#lhCr','#rCr'],['#lhFp','#rFp'],['#lhKy','#rKy']]){ const x=$(a), y=$(b); if(x&&y&&x.textContent!==y.textContent) x.textContent=y.textContent; } },250);
+setInterval(()=>{ if(!S) return; document.body.classList.toggle('fightOn',!!S.boss||!!MG.busy); if(!document.body.classList.contains('land')) return; for(const [a,b] of [['#lhCr','#rCr'],['#lhFp','#rFp'],['#lhKy','#rKy']]){ const x=$(a), y=$(b); if(x&&y&&x.textContent!==y.textContent) x.textContent=y.textContent; } },250);
 /* the tip, once per player, for new players after the first-launch guide and for everyone else straight away */
 setInterval(()=>{ if(!S||S.opt.landTip||!PORTQ.matches||!S.intro||!$('#modal').hidden||TIP.on||$('.coachTip')||S.opt.landOff) return;
  if(S.opt.tips&&!S.opt.tour) return;

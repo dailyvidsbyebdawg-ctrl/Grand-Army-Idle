@@ -721,8 +721,7 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
    <table class="stats"><tbody id="stats"></tbody></table>
    <div class="lb" id="lb" hidden>
     <h3 class="colh">Leaderboard</h3>
-    <div class="lbjoin" id="lbJoin"><p class="note">Join with a name of your choice to post your progress. Only that name and your game stats are shared.</p>
-     <div class="row"><input id="lbName" maxlength="16" placeholder="Commander name" autocomplete="off" aria-label="Leaderboard name"><button class="btn gold" id="lbGo">Join the leaderboard</button></div></div>
+    <div class="lbjoin" id="lbJoin"><div class="row"><input id="lbName" maxlength="16" placeholder="Your name" autocomplete="off" aria-label="Your leaderboard name"><button class="btn" id="lbGo">Rename</button></div></div>
     <div class="seg lbsort" id="lbSort"><button data-s="progress" aria-pressed="true">Furthest</button><button data-s="kyber">Kyber</button><button data-s="credits">Credits</button><button data-s="medals">Medals</button><button data-s="streak">Fire streak</button></div>
     <ol class="lblist" id="lbList"><li class="note">Loading…</li></ol>
     <p class="note" id="lbNote"></p>
@@ -6555,34 +6554,44 @@ function tipsWatch(){
 setInterval(()=>{ if(S) tipsWatch(); },500);
 /* ---------- online leaderboard ----------
    Talks to a Supabase project (see LEADERBOARD_SETUP.md): an RPC that upserts your row (a secret only your device knows protects it)
-   and a read-only view. Hidden entirely until LB_CONF is filled in. Opt-in: nothing is sent until the player joins with a name. */
+   and a read-only view. Hidden entirely until LB_CONF is filled in. Every player is on the board under a generated callsign,
+   which they can change in Records. */
 const LB_CONF=globalThis.LB_OVERRIDE||{url:'',key:''};
 const LB={sort:'progress',last:0,rows:null,err:''};
 const lbOn=()=>!!(LB_CONF.url&&LB_CONF.key);
 function lbHeaders(){ return {apikey:LB_CONF.key,Authorization:'Bearer '+LB_CONF.key,'Content-Type':'application/json'}; }
-function lbIdent(){ const o=S.opt; if(!o.lbId){ const r=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).map(v=>v.toString(16)).join(''); o.lbId=r(); o.lbSecret=r()+r(); } return o; }
+/* a generated callsign in the spirit of the setting (no real character names), e.g. "Cmdr Korr-417"; at most 16 characters */
+const LB_RANK=['Sgt','Lt','Capt','Cmdr','Maj','Col','Pilot','Scout','Gen'];
+const LB_CALL=['Korr','Vexa','Tallis','Brask','Nyro','Dax','Sorin','Kade','Varo','Zell','Juno','Rhast','Teyo','Marek','Ilsa','Corvin','Pell','Raze','Quill','Hask','Torv','Kesh','Mira','Bolt','Rook','Talon','Nova','Kestrel','Grizz','Sable','Vane','Ryn','Jask','Orrin','Tace','Wren'];
+function lbGenName(){ const r=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n; let s; do{ s=`${LB_RANK[r(LB_RANK.length)]} ${LB_CALL[r(LB_CALL.length)]}-${100+r(900)}`; }while(s.length>16); return s; }
+function lbIdent(){ const o=S.opt; if(!o.lbId){ const r=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).map(v=>v.toString(16)).join(''); o.lbId=r(); o.lbSecret=r()+r(); }
+ if(!o.lbName){ o.lbName=lbGenName(); o.lbAuto=1; persist(); } return o; }
 /* what goes on the board: the main war (even while a challenge is parked), never anything personal */
 function lbStats(){ const W=S.parked&&G.isCh(S)?S.parked:S, eras=Object.keys(S.eraDone||{}).length, e=W.era|0, D=G.ERAS[e]||G.ERAS[0];
  const total=(D.CAMPS||[]).length||20, camp=Math.min(W.camp|0,total);
  return {era:D.short||D.n,stage:W.ended?`${D.short||D.n} · won`:`${D.short||D.n} · battle ${Math.min(camp+1,total)} of ${total}`,progress:eras*100+camp,
   credits:Math.floor(Math.max(S.total||0,W.total||0)),kyber:Math.floor(W.kyber||0),medals:Object.keys(S.ach||{}).length,streak:Math.round(S.st.streak||0),wins:(W.st&&W.st.wins)|0,
   play:Math.round(S.st.play||0),sides:Object.keys(S.chDone||{}).length}; }
-async function lbSubmit(force){ if(!lbOn()||!S.opt.lbName) return; const t=now(); if(!force&&t-LB.last<180000) return; LB.last=t; const o=lbIdent(), s=lbStats();
+async function lbSubmit(force,tries){ if(!lbOn()) return; const t=now(); if(!force&&t-LB.last<180000) return; LB.last=t; const o=lbIdent(), s=lbStats();
  try{ const r=await fetch(LB_CONF.url+'/rest/v1/rpc/submit_score',{method:'POST',headers:lbHeaders(),body:JSON.stringify({p_id:o.lbId,p_secret:o.lbSecret,p_name:o.lbName,p_era:s.era,p_stage:s.stage,p_progress:s.progress,p_credits:s.credits,p_kyber:s.kyber,p_medals:s.medals,p_streak:s.streak,p_wins:s.wins,p_play:s.play,p_sides:s.sides})});
-  if(!r.ok){ const j=await r.json().catch(()=>({})); LB.err=/taken/.test(j.message||'')?'That name is taken: choose another in Records.':'Could not post your score right now.'; if(/taken/.test(j.message||'')){ S.opt.lbName=''; persist(); } } else LB.err=''; }
+  if(!r.ok){ const j=await r.json().catch(()=>({})), taken=/taken/.test(j.message||'');
+   if(taken&&o.lbAuto&&(tries|0)<3){ o.lbName=lbGenName(); persist(); return lbSubmit(true,(tries|0)+1); }   // a generated name clashed: roll another
+   if(taken&&o.lbPrev){ o.lbName=o.lbPrev; o.lbAuto=o.lbPrevAuto; persist(); LB.err='That name is taken: try another.'; }
+   else LB.err=taken?'That name is taken: try another.':'Could not post your score right now.'; } else { LB.err=''; delete o.lbPrev; } }
  catch(e){ LB.err='Offline: your score will be posted later.'; } if(tab==='rec') lbLoad(); else lbRender(); }
 const LB_COL={progress:r=>'',kyber:r=>fmt(r.kyber),credits:r=>fmt(r.credits),medals:r=>String(r.medals),streak:r=>r.streak?fmtT(r.streak):'—'};
 async function lbLoad(){ if(!lbOn()) return; const order={progress:'progress.desc,credits.desc',kyber:'kyber.desc',credits:'credits.desc',medals:'medals.desc',streak:'streak.desc'}[LB.sort];
  try{ const r=await fetch(LB_CONF.url+'/rest/v1/leaderboard?select=id,name,era,stage,progress,credits,kyber,medals,streak,wins&order='+order+'&limit=50',{headers:lbHeaders()}); LB.rows=r.ok?await r.json():null; if(!r.ok) LB.err='The leaderboard is not reachable right now.'; }
  catch(e){ LB.rows=null; LB.err='The leaderboard is not reachable right now.'; } lbRender(); }
 function lbRender(){ const box=$('#lb'); if(!box) return; box.hidden=!lbOn(); if(!lbOn()) return;
- $('#lbJoin').hidden=!!S.opt.lbName; $$('#lbSort button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===LB.sort));
+ lbIdent(); const inp=$('#lbName'); if(inp&&document.activeElement!==inp) inp.value=S.opt.lbName; $$('#lbSort button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===LB.sort));
  const col=LB_COL[LB.sort], me=S.opt.lbId;
  $('#lbList').innerHTML=!LB.rows?'<li class="note">Loading…</li>':LB.rows.length?LB.rows.map((r,i)=>`<li class="${r.id===me?'me':''}"><span class="rk">${i+1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.stage)}</small></span><span class="v">${esc(col(r))}</span></li>`).join(''):'<li class="note">No one is on the board yet. Be the first.</li>';
- $('#lbNote').textContent=LB.err||(S.opt.lbName?`You are on the board as ${S.opt.lbName}. Your progress posts after each battle and every few minutes.`:''); }
-$('#lbGo')?.addEventListener('click',()=>{ const n=($('#lbName').value||'').trim().replace(/\s+/g,' '); if(!/^[\w .'-]{3,16}$/.test(n)){ $('#lbNote').textContent="Use 3 to 16 letters, numbers, spaces or - . ' _"; return; } S.opt.lbName=n; persist(); lbSubmit(true); lbRender(); });
+ $('#lbNote').textContent=LB.err||`You are on the board as ${S.opt.lbName}. Change your name above any time.`; }
+$('#lbGo')?.addEventListener('click',()=>{ const n=($('#lbName').value||'').trim().replace(/\s+/g,' '); if(!/^[\w .'-]{3,16}$/.test(n)){ $('#lbNote').textContent="Use 3 to 16 letters, numbers, spaces or - . ' _"; return; } const o=lbIdent(); if(n===o.lbName) return; o.lbPrev=o.lbName; o.lbPrevAuto=o.lbAuto; o.lbName=n; o.lbAuto=0; persist(); lbSubmit(true); lbRender(); });
 $('#lbSort')?.addEventListener('click',e=>{ const b=e.target.closest('[data-s]'); if(!b) return; LB.sort=b.dataset.s; LB.rows=null; lbRender(); lbLoad(); });
 setInterval(()=>{ if(S&&!document.hidden) lbSubmit(false); },60000);
+setTimeout(()=>{ if(S) lbSubmit(true); },8000);
 /* ---------- eras: replay this one, or start the next with a full reset ---------- */
 function eraText(){
  $('#bT').textContent=T.title; const nd=Object.keys(S.eraDone||{}).length; $('#bS').textContent=T.sub+(nd?` · ${'★'.repeat(nd)}`:'');

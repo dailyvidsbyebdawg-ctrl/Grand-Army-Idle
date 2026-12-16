@@ -5144,6 +5144,7 @@ const Livery=(()=>{
   return cache.get(key)
  }
  function hull(id,img){
+  return img   // legion colours go on the troopers only: vehicles and ships keep their own paint
   if(!current||!hulls.has(id.replace(/_w[12]$/,'').replace(/_p$/,'')))return img
   if(!painted.has(img))painted.set(img,render(id,img,current,true,xp))
   return painted.get(img)
@@ -5748,7 +5749,7 @@ function workshop(){
  const cols=unlocked(), colSel=(attr,val,inh)=>'<select '+attr+'>'+(inh?'<option value="">Legion colours</option>':'')+cols.map(c=>'<option value="'+c.col+'" '+(String(val||'').toLowerCase()===c.col.toLowerCase()?'selected':'')+'>'+esc(c.n)+'</option>').join('')+'</select>'
  let types=[...new Set(G.GROUND.map(unit).filter(id=>Object.values(Livery.infantry).includes(id)&&id!=='atrt'))],ground=G.GROUND.map(unit).find(id=>MODEL_DATA[id]?.group==='Vehicles'),fleet=G.FLEET.map(unit).find(id=>MODEL_DATA[id]?.group==='Fleet')
  const field=(key,label,values)=>'<label>'+label+'<select data-param="'+key+'">'+opts(values,p[key])+'</select></label>'
- let available=[...types,ground,fleet].filter(Boolean)
+ let available=[...types].filter(Boolean)
  content.innerHTML=`<div class="fgLayout workshop"><div class="fShelf"><div class="fActions">${[0,1,2].map(i=>'<button data-slot="'+i+'" aria-pressed="'+(slot===i)+'">Preset '+(i+1)+(k.active===i?' ✓':'')+'</button>').join('')}</div>
  <div class="fForm"><label class="fSpan">Legion name<input id="fCall" maxlength="32" placeholder="Campaign name" value="${esc(p.name)}"></label>
  <label>Armor colour${colSel('data-param="primary"',p.primary)}</label><label>Trim${colSel('data-param="trim"',p.trim)}</label>
@@ -5759,9 +5760,7 @@ function workshop(){
  ${field('kama','Kama',['Split','Long','None'])}
  ${field('crest','Insignia',['Chevron','Diamond','Sunburst','Talon','None'])}
  ${field('wear','Wear',['Campaign','Pristine','Veteran'])}
- ${ground?field('hull','Vehicle livery',['Racing stripe','Squadron','Bands','Factory']):''}
- ${fleet?field('fleet','Fleet livery',['Squadron','Racing stripe','Bands','Factory']):''}
- </div></div><div>
+   </div></div><div>
  <div class="fStage"><canvas id="fExample" width="820" height="490"></canvas></div>
  <div class="fForm"><label class="fSpan">Preview unit<select id="fWhich">${available.map(id=>'<option value="'+id+'">'+esc(lookup[id].name)+'</option>').join('')}</select></label>
  <label>Unit paint${colSel('id="fIndividual"','',1)}</label><label>Unit pattern<select id="fIndPattern">${opts(['Inherit','Twin stripe','Chevron','Flank','Plain'],'Inherit')}</select></label></div>

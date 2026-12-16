@@ -638,6 +638,23 @@ body.land:not(.landOpen) #abil .ab small{font-size:10px}
 body.land:not(.landOpen) .toasts,body.land:not(.landOpen) #toasts{z-index:42}
 body.land:not(.landOpen) .toasts{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}
 
+/* ---------- arrival cinematic: the new map pans past in letterbox while the briefing and radio play ---------- */
+.cine{position:fixed;inset:0;z-index:70;background:#000;overflow:hidden;cursor:pointer;animation:cineIn .5s ease}
+.cine .cimg{position:absolute;inset:-6%;background-size:cover;background-position:0% 50%;animation:cinePan var(--cd,12s) linear forwards}
+.cine::before,.cine::after{content:'';position:absolute;left:0;right:0;height:11%;background:#000;z-index:2}
+.cine::before{top:0}.cine::after{bottom:0}
+.cine .ctitle{position:absolute;z-index:3;left:5%;top:15%;max-width:80%;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.9);animation:cineTitle 1.2s ease}
+.cine .ctitle small{display:block;font:700 13px Barlow,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.cine .ctitle b{display:block;font:900 clamp(26px,5vw,54px)/1.05 Oxanium,system-ui,sans-serif}
+.cine .ctitle span{display:block;font:600 clamp(14px,2vw,19px) Barlow,system-ui,sans-serif;color:#dfe6ee;margin-top:4px}
+.cine .csub{position:absolute;z-index:3;left:50%;bottom:14%;transform:translateX(-50%);width:min(88vw,760px);text-align:center;color:#fff;font:600 clamp(15px,2.2vw,20px)/1.35 Barlow,system-ui,sans-serif;text-shadow:0 2px 8px #000,0 0 2px #000;transition:opacity .3s}
+.cine .csub em{display:block;font-style:normal;font-size:.72em;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
+.cine .cskip{position:absolute;z-index:4;right:max(14px,env(safe-area-inset-right));bottom:calc(11% + 10px);background:rgba(20,22,28,.8);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 14px;font:700 13px Barlow,system-ui,sans-serif}
+@keyframes cineIn{from{opacity:0}to{opacity:1}}
+@keyframes cinePan{from{background-position:0% 50%;transform:scale(1.12)}to{background-position:100% 50%;transform:scale(1)}}
+@keyframes cineTitle{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cine .cimg{animation:none}}
+
 </style>
 </head>
 <body>
@@ -752,7 +769,7 @@ body.land:not(.landOpen) .toasts{bottom:calc(max(8px,env(safe-area-inset-bottom)
    </div>
    <div class="set">
     <h3 class="colh">Battlefield</h3><div id="fieldOpts"></div><span id="fieldTime" hidden></span>
-    <div class="row"><button class="btn" id="sciSet">Numbers: short</button><button class="btn" id="fxSet">Effects: full</button><button class="btn" id="landSet">Landscape battlefield: on</button></div>
+    <div class="row"><button class="btn" id="sciSet">Numbers: short</button><button class="btn" id="fxSet">Effects: full</button><button class="btn" id="landSet">Landscape battlefield: on</button><button class="btn" id="cineSet">Arrival cinematics: on</button></div>
     <p class="note">Battery saver halves the frame rate and trims effects: use it if your phone gets warm.</p>
     <div class="row"><button class="btn" id="musSet">Music: on</button><label class="vol">Music volume <input type="range" id="musVol" min="0" max="100" step="5"></label></div>
     <div class="row"><label class="vol">Effects volume <input type="range" id="sfxVol" min="0" max="100" step="5"></label></div>
@@ -5924,7 +5941,7 @@ function handle(ev,quiet){
   } else if(e.t==='arrive'){ lbSubmit(true);
    const C=CAMPS[e.k]; addLog(`<b>The fleet drops out of hyperspace at ${esc(C.p)}.</b> ${esc(C.brief)}`,'w');
    HEROES.filter(h=>h.req===e.k&&legOk(h)).forEach(h=>addLog(`<b>${esc(h.name)}</b> is ready to join the war. Recruit in the ${esc(T.heroTab)} tab.`,'w'));
-   built={}; SCENE.reset(); G.opsRefill(S); built.ops=0;
+   built={}; SCENE.reset(); G.opsRefill(S); built.ops=0; if(!quiet) setTimeout(()=>cinema(e.k),150);
    SCENE.banner(C.n,'#ffffff');
   } else if(e.t==='end'){ built={}; if(!quiet) setTimeout(showEnding,1600); }
   else if(e.t==='bossIn'){
@@ -6565,7 +6582,7 @@ function coachTip(id,find,html,o){ o=o||{}; const spot=document.createElement('d
 const rectOf=sel=>()=>{ const e=typeof sel==='string'?$(sel):sel; if(!e||!e.isConnected||e.offsetParent===null) return null; const r=e.getBoundingClientRect(); return r.width?r:null; };
 const tabRect=t=>()=>{ const b=$(`#tabs [data-t="${t}"]`); if(!b) return null; const tb=$('#tabs'), r=b.getBoundingClientRect(), rr=tb.getBoundingClientRect(); if(r.left<rr.left||r.right>rr.right) b.scrollIntoView({inline:'center',block:'nearest'}); return b.getBoundingClientRect(); };
 function tipsWatch(){
- const tp=S.opt.tips; if(!tp||!$('#modal').hidden||FIELD.opened()||S.ended||document.hidden) return;
+ const tp=S.opt.tips; if(!tp||CINE.on||!$('#modal').hidden||FIELD.opened()||S.ended||document.hidden) return;
  if(TIP.on&&TIP.on!=='boss'&&S.boss&&!tp.boss&&TIP.close){ const id=TIP.on; TIP.close(); tp[id]=0; delete tp[id]; }   // the commander comes first; the other tip comes back later
  if(TIP.on) return;
  if(now()<TIP.after&&!(S.boss&&!tp.boss)) return;   // the commander tip never waits: it stops the clock
@@ -6651,6 +6668,33 @@ setInterval(()=>{ if(!S||!document.body.classList.contains('land')) return; for(
 setInterval(()=>{ if(!S||S.opt.landTip||!PORTQ.matches||!S.intro||!$('#modal').hidden||TIP.on||$('.coachTip')||S.opt.landOff) return;
  if(S.opt.tips&&!S.opt.tour) return;
  S.opt.landTip=1; persist(); toast('Tip: turn your phone sideways','The battlefield goes full screen for the best experience. Tap ▲ Command to bring up the menu.'); },3000);
+/* ---------- arrival cinematic ----------
+   Each jump to a new battle: the map's backdrop pans by in letterbox, with a narrated briefing (the battle's brief) and two
+   radio lines (its chat). Voice files are optional: vo/<era id>/<battle 01-20>[b]_<0|1|2>.mp3 next to the page
+   (see VOICE_LINES.md); a missing file just shows the subtitle for a reading-length moment. The battle is paused meanwhile. */
+const CINE={on:false};
+const cineKey=k=>{ const D=G.ERAS[G.ERA.cur], alt=D.ch&&!D.side&&S.kfPath==='light'&&k===(D.fin??4); return `${String(k+1).padStart(2,'0')}${alt?'b':''}`; };
+async function cineAudio(url){ if(S.opt.mute||!S.opt.sound) return null; try{ const a=SFX.raw(); if(!a) return null; const r=await fetch(url); if(!r.ok) return null; const buf=await a.decodeAudioData(await r.arrayBuffer()); return buf; }catch(e){ return null; } }
+function cinema(k){ const C=CAMPS[k]; if(!C||S.opt.cineOff||CINE.on||document.hidden) return; const D=G.ERAS[G.ERA.cur];
+ CINE.on=true; PAUSE.on=now(); SCENE.E.frozen=1;
+ const lines=[{who:'Briefing',txt:C.brief},...(C.chat||[]).slice(0,2).map(t=>({who:'Comms',txt:t}))].filter(l=>l.txt);
+ const key=cineKey(k), base=`vo/${D.id}/${key}_`;
+ const el=document.createElement('div'); el.className='cine'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Arriving at '+C.p);
+ el.innerHTML=`<div class="cimg" style="background-image:url('${bgSrc(C)}')"></div><div class="ctitle"><small>Campaign ${k+1} of ${CAMPS.length}</small><b>${esc(C.p)}</b><span>${esc(C.n)} · against ${esc(C.foe)}</span></div><p class="csub" aria-live="polite"></p><button class="cskip">Skip ›</button>`;
+ document.body.appendChild(el); let done=false, src=null;
+ const sub=$('.csub',el);
+ function end(){ if(done) return; done=true; try{ src&&src.stop(); }catch(e){} el.style.transition='opacity .4s'; el.style.opacity='0'; setTimeout(()=>el.remove(),420);
+  CINE.on=false; if(PAUSE.on){ const d=now()-PAUSE.on; if(S.boss) S.boss.until+=d; } PAUSE.on=0; SCENE.E.frozen=0; lastT=performance.now(); }
+ el.addEventListener('click',end);
+ (async()=>{ const bufs=await Promise.all(lines.map((_,i)=>cineAudio(base+i+'.mp3'))); if(done) return;
+  const total=lines.reduce((s,l,i)=>s+(bufs[i]?bufs[i].duration+.5:Math.max(2.6,l.txt.split(/\s+/).length*.32)),1.4); el.style.setProperty('--cd',(total+1)+'s');
+  await new Promise(r=>setTimeout(r,1300));
+  for(let i=0;i<lines.length&&!done;i++){ const l=lines[i]; sub.innerHTML=`<em>${esc(l.who)}</em>${esc(l.txt)}`; sub.style.opacity='1';
+   let ms=Math.max(2600,l.txt.split(/\s+/).length*320);
+   if(bufs[i]){ const a=SFX.raw(); src=a.createBufferSource(); src.buffer=bufs[i]; const g=a.createGain(); g.gain.value=Math.min(1,(S.opt.svol??.8)*1.25); src.connect(g); g.connect(SFX.master||a.destination); src.start(); ms=bufs[i].duration*1000+350; }
+   await new Promise(r=>setTimeout(r,ms)); sub.style.opacity='0'; await new Promise(r=>setTimeout(r,280)); }
+  setTimeout(end,500); })(); }
+$('#cineSet')?.addEventListener('click',()=>{ S.opt.cineOff=S.opt.cineOff?0:1; persist(); $('#cineSet').textContent='Arrival cinematics: '+(S.opt.cineOff?'off':'on'); });
 /* ---------- eras: replay this one, or start the next with a full reset ---------- */
 function eraText(){
  $('#bT').textContent=T.title; const nd=Object.keys(S.eraDone||{}).length; $('#bS').textContent=T.sub+(nd?` · ${'★'.repeat(nd)}`:'');
@@ -6946,6 +6990,7 @@ function facFinish(st,GM){ cancelAnimationFrame(FG.raf); const s=GM.score(st), F
   <div class="acts"><button class="btn red" id="fgDone">Back to the war</button></div>`,b=>$('#fgDone',b).addEventListener('click',closeModal));
  addLog(`<b>${esc(F.act)}</b> on ${esc(F.p)}: ${Math.round(s*100)}%${got.length?' · '+esc(got.join(' · ')):''}.`,'w'); }
 const rr2=(a,b)=>a+Math.random()*(b-a);
+function fgSprN(nm,h){ if(!ART.IMG[nm]) return null; const b=ART.spr(nm,{},false,1); const px=Math.max(1,Math.ceil(h/b.height)), s=ART.spr(nm,{},false,px); s.fit=h/s.height; return s; }
 function fgSpr(k,h){ const p=ART.EPAL[k]; if(!p) return null; const b=ART.spr(p[0],p[1],p[2],1); const px=Math.max(1,Math.ceil(h/b.height)), s=ART.spr(p[0],p[1],p[2],px); s.fit=h/s.height; return s; }
 function fgDraw(ctx,s,x,y,sc){ sc=(sc||1)*(s.fit||1); const w=s.width*sc, h=s.height*sc; ctx.drawImage(s.hi||s,x-w/2,y-h,w,h); }
 function fgBurst(st,x,y,col,n){ for(let i=0;i<(n||8);i++){ const a=Math.random()*6.3, v=rr2(40,160); st.fx.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,life:rr2(.25,.5),col}); } }
@@ -6982,22 +7027,34 @@ salvage:{dur:30,hint:'Tap power cells, servos and droid heads as they pass. Neve
 
 /* Christophsis: droid columns probe three lanes toward your trench; tap them down before they reach it */
 hold:{dur:40,hint:'Tap droids to shoot them. B2s take two hits, droidekas three. Don\'t let them reach the trench.',
- init(st){ Object.assign(st,{en:[],kills:0,breach:0,sp:.4,fx:[],tx:[],bolts:[],flash:0}); const h=st.H*.2; st.spr={b1:fgSpr('b1',h),b2:fgSpr('b2',h*1.1),dk:fgSpr('dk',h)}; },
+ init(st){ Object.assign(st,{en:[],dead:[],kills:0,breach:0,sp:.4,fx:[],tx:[],bolts:[],flash:0}); const h=st.H*.2;
+  st.spr={b1:fgSpr('b1',h),b2:fgSpr('b2',h*1.1),dk:fgSpr('dk',h)};
+  // the droids' real movement: walk frames for B1 and B2; the droideka rolls in, unfolds, then creeps forward deployed
+  st.walk={b1:fgSprN('b1_w',h),b2:fgSprN('b2_w',h*1.1),dk:fgSprN('dk_w',h)}; st.roll=fgSprN('dk_roll',h*.62); st.unf=['dk_u1','dk_u2','dk_u3'].map(n=>fgSprN(n,h)).filter(Boolean); },
  step(st,dt){ const W=st.W,H=st.H; st.sp-=dt; st.flash=Math.max(0,st.flash-dt);
   if(st.sp<=0&&!st.over){ const p=st.t/st.dur; st.sp=rr2(.55,1.05)-.45*p; const r=Math.random(), k=r<.16+.12*p?'dk':r<.38+.1*p?'b2':'b1', l=Math.floor(Math.random()*3);
-   st.en.push({k,l,x:W+20,hp:k==='dk'?3:k==='b2'?2:1,v:W*(k==='b2'?.07:.1)*(1+.6*p)*rr2(.85,1.15),hit:0}); }
-  for(const e of st.en){ e.x-=e.v*dt; e.hit=Math.max(0,e.hit-dt); if(e.x<W*.1&&!e.gone){ e.gone=true; st.breach++; st.flash=.4; fgText(st,W*.12,this.ly(st,e.l)-30,'BREACH','#ff6a4a'); SFX.boom(.6); } }
-  st.en=st.en.filter(e=>!e.gone); for(const b of st.bolts) b.t+=dt; st.bolts=st.bolts.filter(b=>b.t<.12); },
+   st.en.push({k,l,x:W+20,hp:k==='dk'?3:k==='b2'?2:1,v:W*(k==='b2'?.07:.1)*(1+.6*p)*rr2(.85,1.15),hit:0,t:Math.random(),ph:Math.random()*6,mode:k==='dk'&&st.roll?'roll':'walk',rot:0}); }
+  for(const e of st.en){ e.t+=dt;
+   if(e.mode==='roll'){ e.x-=e.v*2.2*dt; e.rot-=e.v*2.2*dt/(st.H*.06); if(e.x<W*rr2(.55,.65)){ e.mode='unfold'; e.ut=0; } }
+   else if(e.mode==='unfold'){ e.ut+=dt; if(e.ut>=.5) e.mode='walk'; }
+   else e.x-=e.v*(e.k==='dk'?.55:1)*dt;
+   e.hit=Math.max(0,e.hit-dt); if(e.x<W*.1&&!e.gone){ e.gone=true; st.breach++; st.flash=.4; fgText(st,W*.12,this.ly(st,e.l)-30,'BREACH','#ff6a4a'); SFX.boom(.6); } }
+  st.en=st.en.filter(e=>!e.gone); for(const d of st.dead) d.t+=dt; st.dead=st.dead.filter(d=>d.t<.8); for(const b of st.bolts) b.t+=dt; st.bolts=st.bolts.filter(b=>b.t<.12); },
  ly(st,l){ return st.H*[.66,.8,.95][l]; }, sc(l){ return [.75,.88,1.02][l]; },
  down(st,x,y){ let best=null,bd=1e9; for(const e of st.en){ const ey=this.ly(st,e.l)-st.H*.1*this.sc(e.l), d=Math.hypot(e.x-x,ey-y); if(d<bd){ bd=d; best=e; } } if(!best||bd>Math.max(40,st.W*.09)) return;
   const ey=this.ly(st,best.l)-st.H*.1*this.sc(best.l); st.bolts.push({x0:st.W*.06,y0:this.ly(st,best.l)-8,x1:best.x,y1:ey,t:0}); SFX.pew(.55);
-  best.hp--; best.hit=.12; if(best.hp<=0){ best.gone=true; st.kills++; fgBurst(st,best.x,ey,'#ffd27a',12); }
+  best.hp--; best.hit=.12; if(best.hp<=0){ best.gone=true; st.kills++; fgBurst(st,best.x,ey,'#ffd27a',12); st.dead.push({...best,t:0}); }
   else fgBurst(st,best.x,ey,best.k==='dk'?'#9fd8ff':'#cfe9ff',5); },
  draw(st,ctx){ const W=st.W,H=st.H; const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0e1a30'); g.addColorStop(.55,'#2a4560'); g.addColorStop(.56,'#4d5560'); g.addColorStop(1,'#2a2e34'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   ctx.fillStyle='rgba(140,200,255,.25)'; for(let i=0;i<9;i++){ const x=W*(.15+i*.1), h=H*(.12+.2*((i*37)%7)/7); ctx.beginPath(); ctx.moveTo(x,H*.56); ctx.lineTo(x+W*.025,H*.56-h); ctx.lineTo(x+W*.05,H*.56); ctx.fill(); }
   ctx.fillStyle='#5a4a36'; ctx.fillRect(W*.03,H*.36,W*.06,H*.64); ctx.fillStyle='#6e5c44'; for(let y=H*.38;y<H;y+=12) ctx.fillRect(W*.03,y,W*.06,6);
   ctx.strokeStyle='rgba(255,255,255,.06)'; for(const l of [0,1,2]){ ctx.beginPath(); ctx.moveTo(W*.1,this.ly(st,l)); ctx.lineTo(W,this.ly(st,l)); ctx.stroke(); }
-  for(const e of [...st.en].sort((a,b)=>a.l-b.l)){ const s=st.spr[e.k]; if(!s) continue; ctx.save(); if(e.hit) ctx.globalAlpha=.45; fgDraw(ctx,s,e.x,this.ly(st,e.l),this.sc(e.l)); ctx.restore();
+  for(const d of st.dead){ const s=st.spr[d.k]; if(!s) continue; const sc=this.sc(d.l), y=this.ly(st,d.l); ctx.save(); ctx.globalAlpha=Math.max(0,1-d.t/.8); ctx.translate(d.x,y); ctx.rotate(Math.min(1.4,d.t*5)); fgDraw(ctx,s,0,0,sc); ctx.restore(); }
+  for(const e of [...st.en].sort((a,b)=>a.l-b.l)){ const sc=this.sc(e.l), y=this.ly(st,e.l); let s=st.spr[e.k], bob=0; if(!s) continue;
+   if(e.mode==='roll'&&st.roll){ const r=st.roll, w=r.width*r.fit*sc, h=r.height*r.fit*sc; ctx.save(); if(e.hit) ctx.globalAlpha=.45; ctx.translate(e.x,y-h/2); ctx.rotate(e.rot); ctx.drawImage(r.hi||r,-w/2,-h/2,w,h); ctx.restore(); continue; }
+   if(e.mode==='unfold'&&st.unf.length) s=st.unf[Math.min(st.unf.length-1,Math.floor(e.ut/.5*st.unf.length))];
+   else if(e.mode==='walk'){ const f=Math.floor(e.t*(e.k==='dk'?5:7)+e.ph)%2; if(f&&st.walk[e.k]) s=st.walk[e.k]; bob=Math.abs(Math.sin(e.t*(e.k==='dk'?8:9)+e.ph))*st.H*.006*sc; }
+   ctx.save(); if(e.hit) ctx.globalAlpha=.45; fgDraw(ctx,s,e.x,y-bob,sc); ctx.restore();
    if(e.k==='dk'&&e.hp>1){ const sc=this.sc(e.l); ctx.strokeStyle=`rgba(160,220,255,${.35+.2*e.hp})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,this.ly(st,e.l)-s.height*s.fit*sc*.45,s.height*s.fit*sc*.62,0,7); ctx.stroke(); } }
   ctx.strokeStyle='#7fd0ff'; ctx.lineWidth=3; for(const b of st.bolts){ ctx.globalAlpha=1-b.t/.12; ctx.beginPath(); ctx.moveTo(b.x0,b.y0); ctx.lineTo(b.x1,b.y1); ctx.stroke(); } ctx.globalAlpha=1;
   fgFx(st,ctx,1/60); fgTexts(st,ctx,1/60); if(st.flash){ ctx.fillStyle=`rgba(255,60,40,${st.flash*.5})`; ctx.fillRect(0,0,W*.2,H); } },
@@ -7072,7 +7129,7 @@ function start(data){
  else if(off&&off.cr>0) { handle(off.ev,true); showOffline(off); }
  else if(S.ended) showEnding();
  else if(S.pending) showTravel();
- setInterval(step,100); embedNotice(); landApply();
+ setInterval(step,100); embedNotice(); landApply(); if($('#cineSet')) $('#cineSet').textContent='Arrival cinematics: '+(S.opt.cineOff?'off':'on');
  ART.ready.then(()=>{ built.army=''; buildArmy(); });
  window.claude?.hot?.snapshot?.(()=>S);
 }

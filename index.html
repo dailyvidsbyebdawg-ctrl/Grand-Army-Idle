@@ -6573,10 +6573,10 @@ setInterval(()=>{ if(S) tipsWatch(); },500);
    Talks to a Supabase project (see LEADERBOARD_SETUP.md): an RPC that upserts your row (a secret only your device knows protects it)
    and a read-only view. Hidden entirely until LB_CONF is filled in. Every player is on the board under a generated callsign,
    which they can change in Records. */
-const LB_CONF=globalThis.LB_OVERRIDE||{url:'',key:''};
+const LB_CONF=globalThis.LB_OVERRIDE||{url:'https://xyrnfkxzoruvqacazgyl.supabase.co',key:'sb_publishable_XrbP_LYVdeVXqFDZVAInDw_mGfm02vV'};   // public by design: it can only read the board and post through submit_score
 const LB={sort:'progress',last:0,rows:null,err:''};
 const lbOn=()=>!!(LB_CONF.url&&LB_CONF.key);
-function lbHeaders(){ return {apikey:LB_CONF.key,Authorization:'Bearer '+LB_CONF.key,'Content-Type':'application/json'}; }
+function lbHeaders(){ return {apikey:LB_CONF.key,'Content-Type':'application/json'}; }   // new-style publishable keys go in apikey only
 /* a generated callsign in the spirit of the setting (no real character names), e.g. "Cmdr Korr-417"; at most 16 characters */
 const LB_RANK=['Sgt','Lt','Capt','Cmdr','Maj','Col','Pilot','Scout','Gen'];
 const LB_CALL=['Korr','Vexa','Tallis','Brask','Nyro','Dax','Sorin','Kade','Varo','Zell','Juno','Rhast','Teyo','Marek','Ilsa','Corvin','Pell','Raze','Quill','Hask','Torv','Kesh','Mira','Bolt','Rook','Talon','Nova','Kestrel','Grizz','Sable','Vane','Ryn','Jask','Orrin','Tace','Wren'];

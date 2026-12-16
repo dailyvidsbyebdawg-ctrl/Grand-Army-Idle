@@ -661,6 +661,9 @@ body.land.fightOn:not(.landOpen) .toasts{display:none}
 @keyframes cinePan{from{background-position:0% 50%;transform:scale(1.12)}to{background-position:100% 50%;transform:scale(1)}}
 @keyframes cineTitle{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.cine .cimg{animation:none}}
+body.land:not(.landOpen) .toast.colt{display:block}
+body.land:not(.landOpen) .toast.colt b{display:block}
+body.land:not(.landOpen) #abil:not(:has(.ab)){display:none}
 
 </style>
 </head>
@@ -3610,6 +3613,16 @@ const RES={z:.3,dy:-21.6,hz:.44};     // reinforcement columns marching along th
 const laneF=l=>GY+(l===5?RES.dy:LANES[l].dy)*PX;   // feet y of a lane
 const HZY=()=>Math.round(H*.70);      // horizon (matches the rendered backdrops); the battle ground reaches back to it
 const hzC=new WeakMap();
+/* the enemy's reserves: small marching figures on their half of the horizon, like the clone reserve columns on ours.
+   Positions come from the clock alone (nothing to update), and the sprites are cached per size. */
+function foeMass(){ const S=getS(), C=camp(); if(C.sp||!C.en||!C.en.length||S.ended) return;
+ const army=S.units.reduce((a,b)=>a+(b|0),0), n=Math.min(S.opt.lowfx?10:28,Math.round(6+5*Math.log10(1+army)));
+ const span=W*.42, y0=laneF(5);
+ for(let i=0;i<n;i++){ const k=C.en[i%C.en.length], p=A.EPAL[k]; if(!p) continue; const z=.22+.1*((i*37)%10)/10, sp=W*(.012+.006*((i*13)%5)/5);
+  const x=W+16-((E.t*sp+i*span/n*2.3)%span), fade=Math.min(1,(W+16-x)/(W*.05),(x-(W+16-span))/(W*.08)); if(fade<=0) continue;
+  const fr=Math.floor(E.t*6+i)%2, base=fr&&A.has(p[0]+'_w')?p[0]+'_w':p[0], s0=A.spr(base,p[1],p[2],PX), zi=zImg(s0,z,.5);
+  ctx.globalAlpha=.85*fade; ctx.drawImage(zi.c,Math.round(x),Math.round(y0-16*PX*z+((i*7)%5)*PX*.25),zi.w,zi.h); }
+ ctx.globalAlpha=1; }
 function hazed(s,a){ if(!a) return s; const C=camp(), col=A.hazeOf(C)||(C.sky&&C.sky[1])||'#9aa'; let m=hzC.get(s); if(!m){ m={}; hzC.set(s,m); }
  const k=col+a; if(m[k]) return m[k]; const src=s.hi||s, c=document.createElement('canvas'); c.width=src.width; c.height=src.height; const x=c.getContext('2d');
  x.drawImage(src,0,0); x.globalCompositeOperation='source-atop'; x.globalAlpha=a; x.fillStyle=col; x.fillRect(0,0,c.width,c.height);
@@ -3875,7 +3888,7 @@ function dI(s,x,y){ ctx.drawImage(s.hi||s,x,y,s.width,s.height); }
 function spawnEnemy(){
  const C=camp(), k=pick(C.en); FIELD.encounter(k);
  if(C.sp){ const z=Math.pow(Math.random(),.8); E.en.push({k,z,x:W+20,y:H*rnd(.07,.93),tx:W*(z<.45?rnd(.62,.87):rnd(.54,.84)),hp:Math.ceil(A.EHP[k]*vHP()),st:'walk',t:0,ph:Math.random()*6,vx:-rnd(60,110)}); return; }
- const s=enSpr(k), roll=k==='dk'&&A.has('dk_roll'), r=Math.random(), l=r<.45?0:r<.7?1:r<.88?2:3, z=LANES[l].z; E.en.push({k,lane:l,z,hz:LANES[l].hz,x:W+10,y:laneF(l)-s.height*z+rnd(0,PX*3)*z,tx:W*rnd(.6,.85),hp:Math.ceil(A.EHP[k]*vHP()),shp:k==='dk'?DK_SH():0,shp0:k==='dk'?DK_SH():0,st:roll?'roll':'walk',t:0,rot:0,sp:rnd(40,70)*(W/700+.4)*(roll?2.6:1),fc:rnd(.5,2.5)});
+ const s=enSpr(k), roll=k==='dk'&&A.has('dk_roll'), r=Math.random(), l=r<.3?0:r<.52?1:r<.72?2:r<.88?3:4, z=LANES[l].z; E.en.push({k,lane:l,z,hz:LANES[l].hz,x:W+10,y:laneF(l)-s.height*z+rnd(0,PX*3)*z,tx:W*rnd(.6,.85),hp:Math.ceil(A.EHP[k]*vHP()),shp:k==='dk'?DK_SH():0,shp0:k==='dk'?DK_SH():0,st:roll?'roll':'walk',t:0,rot:0,sp:rnd(40,70)*(W/700+.4)*(roll?2.6:1),fc:rnd(.5,2.5)});
 }
 /* gun tips of the rebel vehicles, in model units from the feet */
 const VMZ={speeder:[24,-8],atst:[22,-47],snow:[30,-13],df9:[32,-32],t2b:[40,-23],ion:[30,-100],ratat:[80,-86],uwing:[30,-48]};
@@ -4294,9 +4307,9 @@ function update(dt){
   if(e.st==='in'){ e.x-=Math.max(60,W*.18)*dt; if(e.x<=e.tx){ e.x=e.tx; e.st='idle'; } }
   else if(e.st==='out'){ if(G.WANTED[e.k].a==='ship') E.boss=null; else { e.x+=W*.3*dt; if(e.x>W+80) E.boss=null; } }
   else if(e.st==='die'&&e.t>1.2) E.boss=null; }
- const maxE=C.sp?(W<520?7:11):(W<520?10:21);
+ const lo=S.opt.lowfx, maxE=C.sp?(lo?(W<520?7:11):(W<520?10:16)):(lo?(W<520?10:21):(W<520?16:34));
  E.spawn-=dt;
- if(!ended&&E.spawn<=0&&E.en.filter(e=>e.st!=='die').length<maxE){ spawnEnemy(); E.spawn=rnd(.2,.7); }
+ if(!ended&&E.spawn<=0&&E.en.filter(e=>e.st!=='die').length<maxE){ spawnEnemy(); E.spawn=lo?rnd(.2,.7):rnd(.1,.4); }
  // ally fire
  const rate=ended?0:Math.min(7,1.2+.9*Math.log10(1+c.fp))+(c.auto>0?c.auto*.6:0);
  E.fire+=dt*rate;
@@ -4543,6 +4556,7 @@ function draw(){
   for(const f of E.fly) drawF(f.k,f.x,f.y,H/320);
   airDraw();
   const items=[];
+  foeMass();
   if(AR.layer) ctx.drawImage(AR.layer,0,0,W,H);
   drawLineFire();
   for(const v of E.cap) if(!v.fly) items.push({f:v.fy||GY,d:()=>drawVeh({...v,y:v.y-bobOf(v)},walkFrame(v))});

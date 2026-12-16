@@ -615,6 +615,29 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
 .lblist li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);font-size:14px}
 .lblist li:first-child{border-top:0}.lblist li.me{background:#2a2410}.lblist .rk{color:var(--gold);font-weight:800}.lblist .nm b{display:block}.lblist .nm small{color:var(--dim)}.lblist .v{font-weight:700;text-align:right}
 
+/* ---------- landscape battlefield on phones held sideways ----------
+   Menu down: the battlefield fills the screen, with a small HUD and the ability buttons over it.
+   Menu up: the battlefield takes the top part of the screen and the whole game menu scrolls beneath it. */
+.landhud,.landtog{display:none}
+body.land{--landH:100dvh}
+body.land.landOpen{--landH:48dvh}
+body.land .fig{position:fixed;left:0;top:0;width:100vw;height:var(--landH);z-index:30;border-radius:0;border:0;margin:0;transition:height .25s ease}
+body.land:not(.landOpen){overflow:hidden}
+body.land .hud{position:relative}
+body.land.landOpen #app{padding-top:var(--landH)}
+body.land .landhud{display:flex;position:absolute;top:calc(env(safe-area-inset-top) + 40px);left:max(8px,env(safe-area-inset-left));gap:6px;z-index:6;pointer-events:none}
+body.land .landhud span{background:rgba(12,14,19,.72);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:3px 8px;line-height:1.15}
+body.land .landhud small{display:block;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+body.land .landhud b{font:800 14px Oxanium,system-ui,sans-serif;color:var(--ink)}
+body.land.landOpen .landhud{display:none}
+body.land .landtog{display:block;position:fixed;z-index:41;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));background:rgba(28,31,38,.92);color:var(--ink);border:1px solid var(--gold);border-radius:999px;padding:9px 16px;font:700 14px Oxanium,system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+body.land.landOpen .landtog{top:calc(var(--landH) - 46px);bottom:auto}
+body.land:not(.landOpen) #abil{position:fixed;z-index:35;left:max(8px,env(safe-area-inset-left));right:150px;bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+body.land:not(.landOpen) #abil .ab{pointer-events:auto;min-height:0;padding:6px 10px;font-size:12px;max-width:160px;background:rgba(20,23,30,.88)}
+body.land:not(.landOpen) #abil .ab small{font-size:10px}
+body.land:not(.landOpen) .toasts,body.land:not(.landOpen) #toasts{z-index:42}
+body.land:not(.landOpen) .toasts{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}
+
 </style>
 </head>
 <body>
@@ -645,13 +668,14 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
    <div class="leg" id="cLeg"><i></i><span>Grand Army of the Republic</span></div>
    <div class="dirchip" id="cDir" hidden></div>
   </div>
-  <div class="fig" id="fig" aria-label="Battlefield. Click or tap to fire."><canvas id="cv"></canvas><div class="hpbar"><i id="hpFill"></i><span id="hpTxt"></span></div><div class="buffs" id="buffs"></div><div class="mg" id="mg" hidden><div class="mghint" id="mgHint"></div></div><button id="vul" aria-label="Shoot down the vulture droid"></button></div>
+  <div class="fig" id="fig" aria-label="Battlefield. Click or tap to fire."><canvas id="cv"></canvas><div class="landhud" id="landHud" aria-hidden="true"><span><small>Credits</small><b id="lhCr">0</b></span><span><small>Firepower</small><b id="lhFp">0</b></span><span><small>Kyber</small><b id="lhKy">0</b></span></div><div class="hpbar"><i id="hpFill"></i><span id="hpTxt"></span></div><div class="buffs" id="buffs"></div><div class="mg" id="mg" hidden><div class="mghint" id="mgHint"></div></div><button id="vul" aria-label="Shoot down the vulture droid"></button></div>
 <dialog id="fieldPanel" aria-label="Legion command">
 <div class="fhead"><div><small id="fEra"></small><h2 id="fName"></h2></div><button id="fClose" aria-label="Close">×</button></div>
 <div id="fNav"><button data-f="armory">Legion</button><button data-f="bonds">Alliances</button><button data-f="gallery">Holocron</button></div>
 <div id="fContent"></div>
 </dialog>
 <button id="skipShot" hidden>Skip ›</button>
+<button id="landTog" class="landtog" aria-expanded="false">▲ Command</button>
   <div class="fire-row"><button id="fire">Open fire<small id="fireDmg">1 damage a shot</small><span class="focus" id="focus"><i></i><span>Focus ×1.0</span></span></button><div class="abil" id="abil"></div><button class="btn tgl abt" data-o="autoAb" hidden></button></div>
   <p class="hint" id="hint" hidden></p>
   <ol class="log" id="log" aria-live="polite"></ol>
@@ -728,7 +752,7 @@ h3.pathh{margin:14px 0 8px;font:800 17px Oxanium,system-ui,sans-serif;letter-spa
    </div>
    <div class="set">
     <h3 class="colh">Battlefield</h3><div id="fieldOpts"></div><span id="fieldTime" hidden></span>
-    <div class="row"><button class="btn" id="sciSet">Numbers: short</button><button class="btn" id="fxSet">Effects: full</button></div>
+    <div class="row"><button class="btn" id="sciSet">Numbers: short</button><button class="btn" id="fxSet">Effects: full</button><button class="btn" id="landSet">Landscape battlefield: on</button></div>
     <p class="note">Battery saver halves the frame rate and trims effects: use it if your phone gets warm.</p>
     <div class="row"><button class="btn" id="musSet">Music: on</button><label class="vol">Music volume <input type="range" id="musVol" min="0" max="100" step="5"></label></div>
     <div class="row"><label class="vol">Effects volume <input type="range" id="sfxVol" min="0" max="100" step="5"></label></div>
@@ -6609,6 +6633,24 @@ $('#lbGo')?.addEventListener('click',()=>{ const n=($('#lbName').value||'').trim
 $('#lbSort')?.addEventListener('click',e=>{ const b=e.target.closest('[data-s]'); if(!b) return; LB.sort=b.dataset.s; LB.rows=null; lbRender(); lbLoad(); });
 setInterval(()=>{ if(S&&!document.hidden) lbSubmit(false); },60000);
 setTimeout(()=>{ if(S) lbSubmit(true); },8000);
+/* ---------- landscape battlefield ----------
+   On a phone held sideways the battlefield goes full screen; the ▲ Command handle raises the menu beneath it and lowers it again.
+   On by default; Records has the switch. A one-time tip suggests turning the phone to players who hold it upright. */
+const LANDQ=matchMedia('(orientation: landscape) and (max-height: 560px) and (pointer: coarse)');
+const PORTQ=matchMedia('(orientation: portrait) and (max-width: 560px) and (pointer: coarse)');
+function landApply(){ if(!S) return; const on=LANDQ.matches&&!S.opt.landOff, b=document.body, was=b.classList.contains('land');
+ b.classList.toggle('land',on); if(!on) b.classList.remove('landOpen');
+ if(on&&!was){ b.classList.remove('landOpen'); scrollTo(0,0); }
+ const t=$('#landTog'); if(t){ const open=b.classList.contains('landOpen'); t.textContent=open?'▼ Battlefield':'▲ Command'; t.setAttribute('aria-expanded',open); }
+ const s=$('#landSet'); if(s) s.textContent='Landscape battlefield: '+(S.opt.landOff?'off':'on'); }
+$('#landTog')?.addEventListener('click',()=>{ const b=document.body; b.classList.toggle('landOpen'); if(!b.classList.contains('landOpen')) scrollTo(0,0); landApply(); });
+$('#landSet')?.addEventListener('click',()=>{ S.opt.landOff=S.opt.landOff?0:1; persist(); landApply(); });
+LANDQ.addEventListener?.('change',landApply); addEventListener('resize',landApply);
+setInterval(()=>{ if(!S||!document.body.classList.contains('land')) return; for(const [a,b] of [['#lhCr','#rCr'],['#lhFp','#rFp'],['#lhKy','#rKy']]){ const x=$(a), y=$(b); if(x&&y&&x.textContent!==y.textContent) x.textContent=y.textContent; } },250);
+/* the tip, once per player, for new players after the first-launch guide and for everyone else straight away */
+setInterval(()=>{ if(!S||S.opt.landTip||!PORTQ.matches||!S.intro||!$('#modal').hidden||TIP.on||$('.coachTip')||S.opt.landOff) return;
+ if(S.opt.tips&&!S.opt.tour) return;
+ S.opt.landTip=1; persist(); toast('Tip: turn your phone sideways','The battlefield goes full screen for the best experience. Tap ▲ Command to bring up the menu.'); },3000);
 /* ---------- eras: replay this one, or start the next with a full reset ---------- */
 function eraText(){
  $('#bT').textContent=T.title; const nd=Object.keys(S.eraDone||{}).length; $('#bS').textContent=T.sub+(nd?` · ${'★'.repeat(nd)}`:'');
@@ -7030,7 +7072,7 @@ function start(data){
  else if(off&&off.cr>0) { handle(off.ev,true); showOffline(off); }
  else if(S.ended) showEnding();
  else if(S.pending) showTravel();
- setInterval(step,100); embedNotice();
+ setInterval(step,100); embedNotice(); landApply();
  ART.ready.then(()=>{ built.army=''; buildArmy(); });
  window.claude?.hot?.snapshot?.(()=>S);
 }

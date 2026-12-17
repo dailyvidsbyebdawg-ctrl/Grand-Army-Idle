@@ -6678,7 +6678,9 @@ setInterval(()=>{ if(S) tipsWatch(); },500);
    which they can change in Records. */
 const LB_CONF=globalThis.LB_OVERRIDE||{url:'https://xyrnfkxzoruvqacazgyl.supabase.co',key:'sb_publishable_XrbP_LYVdeVXqFDZVAInDw_mGfm02vV'};   // public by design: it can only read the board and post through submit_score
 const LB={sort:'progress',last:0,rows:null,err:''};
-const lbOn=()=>!!(LB_CONF.url&&LB_CONF.key);
+// Only real players post: automated test browsers (navigator.webdriver) and local copies (file://, localhost) stay off the board.
+const LB_REAL=!!globalThis.LB_OVERRIDE||(!navigator.webdriver&&location.protocol==='https:'&&!/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname));
+const lbOn=()=>!!(LB_CONF.url&&LB_CONF.key&&LB_REAL);
 function lbHeaders(){ return {apikey:LB_CONF.key,'Content-Type':'application/json'}; }   // new-style publishable keys go in apikey only
 /* a generated callsign in the spirit of the setting (no real character names), e.g. "Cmdr Korr-417"; at most 16 characters */
 const LB_RANK=['Sgt','Lt','Capt','Cmdr','Maj','Col','Pilot','Scout','Gen'];

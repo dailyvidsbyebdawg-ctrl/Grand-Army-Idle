@@ -673,6 +673,20 @@ body.land:not(.landOpen) .hud .r{background:rgba(20,23,30,.8)}
 body.land:not(.landOpen) .landhud{display:none}
 body.land:not(.landOpen) #app{padding-top:0}
 
+/* full-screen battlefield: ability buttons fold behind a pill (folded by default); unfolded they sit in one slim row */
+.abtog{display:none}
+body.land:not(.landOpen) .abtog:not([hidden]){display:block;position:fixed;z-index:41;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));background:rgba(28,31,38,.9);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:700 13px Oxanium,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+body.land:not(.landOpen) .abtog.hot{border-color:var(--blue);color:var(--blue2);animation:abHot 2.4s ease-in-out infinite}
+@keyframes abHot{50%{box-shadow:0 0 12px rgba(90,169,255,.55)}}
+@media (prefers-reduced-motion:reduce){body.land:not(.landOpen) .abtog.hot{animation:none}}
+body.land.abFold:not(.landOpen) #abil{display:none}
+body.land:not(.abFold):not(.landOpen) .abtog{padding:8px 12px}
+body.land:not(.abFold):not(.landOpen) #abil{left:calc(max(8px,env(safe-area-inset-left)) + 46px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;gap:5px}
+body.land:not(.abFold):not(.landOpen) #abil::-webkit-scrollbar{display:none}
+body.land:not(.abFold):not(.landOpen) #abil .ab{flex:0 0 auto;padding:4px 8px 4px 11px;font-size:11px;max-width:118px;white-space:nowrap;text-overflow:ellipsis;opacity:.92}
+body.land:not(.abFold):not(.landOpen) #abil .ab small{font-size:10px;margin-top:0}
+body.land:not(.landOpen) #abil .ab kbd{display:none}
+
 </style>
 </head>
 <body>
@@ -710,7 +724,7 @@ body.land:not(.landOpen) #app{padding-top:0}
 <div id="fContent"></div>
 </dialog>
 <button id="skipShot" hidden>Skip ›</button>
-<button id="landTog" class="landtog" aria-expanded="false">▲ Command</button>
+<button id="landTog" class="landtog" aria-expanded="false">▲ Command</button><button id="abTog" class="abtog" aria-expanded="false" hidden>⚡ Abilities</button>
   <div class="fire-row"><button id="fire">Open fire<small id="fireDmg">1 damage a shot</small><span class="focus" id="focus"><i></i><span>Focus ×1.0</span></span></button><div class="abil" id="abil"></div><button class="btn tgl abt" data-o="autoAb" hidden></button></div>
   <p class="hint" id="hint" hidden></p>
   <ol class="log" id="log" aria-live="polite"></ol>
@@ -6377,14 +6391,21 @@ function buildAbil(){
  $('#abil').innerHTML=list.length?list.map((o,n)=>`<button class="ab" data-i="${o.i}" data-j="${o.j}" style="--sc:${o.h.aura||o.h.saber}"><span class="cdv"></span>${esc(o.a.n)}<small></small>${n<9?`<kbd>${n+1}</kbd>`:''}</button>`).join(''):`<p class="none">Recruit ${esc(T.heroes)} to unlock battle abilities.</p>`;
 }
 $('#abil').addEventListener('click',e=>{ const b=e.target.closest('.ab'); if(b) useAbility(+b.dataset.i,+b.dataset.j); });
+/* full-screen battlefield: the ability buttons fold away behind one small pill, so they don't cover the fight */
+function abFoldApply(){ const f=S.opt.abFold!==0; document.body.classList.toggle('abFold',f); const t=$('#abTog'); if(t) t.setAttribute('aria-expanded',!f); }
+$('#abTog')?.addEventListener('click',()=>{ SFX.unlock?.(); S.opt.abFold=S.opt.abFold!==0?0:1; persist(); abFoldApply(); refresh(true); });
 function updAbil(c){
- const t=now();
+ const t=now(); let ready=0;
  for(const b of $$('#abil .ab')){ const i=+b.dataset.i, j=+b.dataset.j||0, h=HEROES[i], key=G.abKey(h,j), until=S.cd[key]||0, full=G.abCd(S,h,c,j)*1000;
   const buf=S.buffs.find(x=>x.src===key&&x.until>t);
   const rem=Math.max(0,until-t); b.classList.toggle('ready',!rem&&!S.ended); b.classList.toggle('on',!!buf);
   $('.cdv',b).style.transform=`scaleX(${rem?Math.min(1,rem/full):0})`;
   $('small',b).textContent=buf?`Active ${Math.ceil((buf.until-t)/1000)}s`:rem?`Ready in ${fmtT(rem/1000)}`:'Ready';
+  if(!rem&&!S.ended) ready++;
  }
+ const tg=$('#abTog'); if(tg){ const n=$$('#abil .ab').length; tg.hidden=!n; const f=S.opt.abFold!==0;
+  const txt=f?`⚡ Abilities${ready?` · ${ready} ready`:''}`:'✕'; if(tg.textContent!==txt) tg.textContent=txt;
+  tg.setAttribute('aria-label',f?`Show abilities, ${ready} ready`:'Hide abilities'); tg.classList.toggle('hot',f&&ready>0); }
 }
 
 /* ---------- vulture droid event ---------- */
@@ -6661,7 +6682,7 @@ function tipsWatch(){
  // 3 rapid fire
  if(want('focus')&&HEAT.rate>=4&&S.st.clicks>=25&&(tp.vul||KF())){ coachTip('focus',rectOf('.r.fp'),'<b>Tap fast to heat up your fire.</b> The faster you shoot, the more damage each shot does, and the meter glows, burns, then turns blue and purple. Keep it burning for 10 seconds or more and your credit income rises too.'); return; }
  // 5 hero abilities
- if(want('abil')&&$('#abil .ab')){ coachTip('abil',rectOf('#abil'),'<b>Hero abilities.</b> Tap one to unleash it, then it recharges. With a keyboard, the keys 1 to 9 work too.'); return; }
+ if(want('abil')&&$('#abil .ab')){ coachTip('abil',rectOf(document.body.matches('.land.abFold:not(.landOpen)')?'#abTog':'#abil'),'<b>Hero abilities.</b> Tap one to unleash it, then it recharges. With a keyboard, the keys 1 to 9 work too.'); return; }
  // 6 a hero to recruit
  if(want('jedi')&&$('#tabs [data-t="jedi"] .dot.on')){ coachTip('jedi',tabRect('jedi'),`<b>A new ${esc(T.hero)} can join you.</b> Recruit them in the ${esc(T.heroTab)} tab: each level makes your whole army stronger.`); return; }
  // 7 upgrades
@@ -6723,7 +6744,7 @@ function landApply(){ if(!S) return; const on=LANDQ.matches&&!S.opt.landOff, b=d
  b.classList.toggle('land',on); if(!on) b.classList.remove('landOpen');
  if(on&&!was){ b.classList.remove('landOpen'); scrollTo(0,0); }
  const t=$('#landTog'); if(t){ const open=b.classList.contains('landOpen'); t.textContent=open?'▼ Battlefield':'▲ Command'; t.setAttribute('aria-expanded',open); }
- const s=$('#landSet'); if(s) s.textContent='Landscape battlefield: '+(S.opt.landOff?'off':'on'); }
+ const s=$('#landSet'); if(s) s.textContent='Landscape battlefield: '+(S.opt.landOff?'off':'on'); abFoldApply(); }
 $('#landTog')?.addEventListener('click',()=>{ const b=document.body; b.classList.toggle('landOpen'); if(!b.classList.contains('landOpen')) scrollTo(0,0); landApply(); });
 $('#landSet')?.addEventListener('click',()=>{ S.opt.landOff=S.opt.landOff?0:1; persist(); landApply(); });
 LANDQ.addEventListener?.('change',landApply); addEventListener('resize',landApply);

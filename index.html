@@ -795,7 +795,7 @@ body.land:not(.landOpen) #abil .ab kbd{display:none}
    <div class="lb" id="lb" hidden>
     <h3 class="colh">Leaderboard</h3>
     <div class="lbjoin" id="lbJoin"><div class="row"><input id="lbName" maxlength="16" placeholder="Your name" autocomplete="off" aria-label="Your leaderboard name"><button class="btn" id="lbGo">Rename</button></div></div>
-    <div class="seg lbsort" id="lbSort"><button data-s="progress" aria-pressed="true">Furthest</button><button data-s="kyber">Kyber</button><button data-s="credits">Credits</button><button data-s="medals">Medals</button><button data-s="streak">Fire streak</button></div>
+    <div class="seg lbsort" id="lbSort"><button data-s="progress" aria-pressed="true">Furthest</button><button data-s="kyber">Kyber</button><button data-s="credits">Credits</button><button data-s="medals">Medals</button><button data-s="streak">Fire streak</button><button data-s="tps">Taps/sec</button></div>
     <ol class="lblist" id="lbList"><li class="note">Loading…</li></ol>
     <p class="note" id="lbNote"></p>
    </div>
@@ -2543,6 +2543,21 @@ const sqLvl=xp=>Math.min(10,1+Math.floor(Math.sqrt((xp||0)/3)));
 const sqNext=l=>3*l*l;
 const sqMult=l=>1+0.15*(l-1);
 const OP_CR=0.04;
+/* Operation rewards. Each slot on an era's list has its own kind of reward (the three eras' lists run in parallel),
+   and every amount grows with the operation's length, which is its difficulty, and with the squad's level. */
+const OP_KIND=['cr','click','fp','auto','inc','cd','cr','ky','xp','fp','inc','click','auto','cr','fp','cd','ky'];
+const opKind=o=>o.r&&o.r.k==='ky'?'ky':(o.rk||OP_KIND[OPS.indexOf(o)]||(o.r&&o.r.k==='buff'?o.r.b:'cr'));
+const opTier=o=>Math.min(5,o.dur/300);   // 0.4 for a two-minute job, 3 for fifteen minutes, 5 for twenty-five
+function opRw(o,l){ const k=opKind(o), t=opTier(o), m=sqMult(l||1), cache=0.12*o.dur*(1+o.dur/1200)*m;   // cache: seconds of income
+ if(k==='fp') return {k,b:'fp',m:Math.round((1.5+0.25*t)*20)/20,s:Math.round((60+o.dur*0.15)*m)};
+ if(k==='inc') return {k,b:'inc',m:Math.round((1.5+0.25*t)*20)/20,s:Math.round((90+o.dur*0.2)*m)};
+ if(k==='click') return {k,b:'click',m:Math.round(3+t),s:Math.round((30+o.dur*0.05)*m)};
+ if(k==='auto') return {k,b:'auto',m:Math.round(4+2*t),s:Math.round((30+o.dur*0.05)*m)};
+ if(k==='cd') return {k,secs:cache*0.4};
+ if(k==='xp') return {k,secs:cache*0.5,xp:Math.round(2+2*t)};
+ if(k==='ky') return {k,ky:o.r.v};
+ return {k:'cr',secs:cache}; }
+const opBonusP=o=>Math.min(0.45,0.1+o.dur/2500);
 const opDur=(o,l)=>Math.round(o.dur*(1-0.03*(l-1)));
 
 /* ---------- High Command orders ---------- */
@@ -2931,9 +2946,14 @@ function opClaim(S,sq,now){
  const o=OPS_BY[r.op], rec=S.ops.sq[sq]||(S.ops.sq[sq]={xp:0}), l=sqLvl(rec.xp), m=sqMult(l);
  delete S.ops.run[sq];
  const out={op:o,sq,lvl0:l};
- if(o.r.k==='cr'){ const g=Math.max(cpsU(S,now)*opDur(o,l)*o.r.v*OP_CR*m,100*m); earn(S,g); out.g=g; }
- else if(o.r.k==='buff'){ const s=Math.round(o.r.s*m); S.buffs=S.buffs.filter(b=>b.src!=='op_'+o.r.b); S.buffs.push({k:o.r.b,m:o.r.m,until:now+s*1000,src:'op_'+o.r.b}); out.s=s; }
- else if(o.r.k==='ky'){ S.kyber+=o.r.v; out.ky=o.r.v; if(o.id==='ilum') S.st.ilum++; }
+ const w=opRw(o,l), cps=cpsU(S,now); out.rw=w;
+ if(w.secs){ const g=Math.max(cps*w.secs,100*m); earn(S,g); out.g=g; }
+ if(w.b){ S.buffs=S.buffs.filter(b=>b.src!=='op_'+w.b); S.buffs.push({k:w.b,m:w.m,until:now+w.s*1000,src:'op_'+w.b}); out.s=w.s; }
+ if(w.k==='cd'){ for(const k in S.cd) S.cd[k]=0; out.cd=1; }
+ if(w.xp){ rec.xp+=w.xp; out.xp=w.xp; }
+ if(w.ky){ S.kyber+=w.ky; out.ky=w.ky; if(o.id==='ilum') S.st.ilum++; }
+ // a lucky find on the way home: likelier on long operations, and only those can turn up a kyber shard
+ if(Math.random()<opBonusP(o)){ if(o.dur>=900&&Math.random()<0.15){ S.kyber+=1; out.bky=1; } else { const g=Math.max(cps*0.12*o.dur*(1+o.dur/1200)*m*0.35,50*m); earn(S,g); out.bg=g; } }
  if(o.once) S.ops.once[o.id]=1;
  rec.xp+=Math.max(1,Math.round(o.dur/120)); S.st.ops++;
  out.lvl=sqLvl(rec.xp); opsRefill(S);
@@ -3240,7 +3260,7 @@ function newEra(S,e,now){
 setEra(0);
 const G={airDown,chKey,eraAfter,chHP,FAC,FAC_BY,FAC_BUILD,facInit,facT,facTrack,facOpen,facAny,facCh,facRes,facStep,facBuild,facUse,facReward,facDeploy,setKfHP,HP_KF,gateOf,mgTypeAt,abList,abKey,abOf,startCh,endCh,kfChoose,isCh,isSide,pledge,pledgeDue,artPick,artDue,sideMods,ART_OK,ART_BAD,GUARD,GUARD_DMG,COUNTER,mgType,MGF,bossGuard,DEALT,ARCH_BY,kyFree,kyRate,storeBuy,bossT,upgCat,ERA,ERAS,T,CHAT,OFFICERS,setEra,newEra,eraOpen,eraM,dfx,TPLAN,chp,battleHP,setUnitTable,UNIT_FP,COLORS,COLOR_BY,checkColors,setHP,GROUND,FLEET,UNIT_AT,PROMO,promoted,travel,focusNow,FOC,atGate,GATE,BOSS_INTRO,libMult,LIBM,vetM,vetNext,priceUpgrades,R,UNITS,UPG,UPG_BY,HEROES,CAMPS,HP,PHASES,ACH,ARCH,perk,fmt,fmtT,fresh,merge,earn,unitOpen,costN,maxN,buyUnit,upgOpen,buyUpg,heroOpen,heroCost,buyHero,
  DIRS,DIR_BY,DIR_KY,autoUpgrades,autoUnits,autoOps,setSci:v=>{SCI=!!v;},
- calc,damage,hit,doClick,tick,WANTED,BOSS_T,bossDue,bossCheck,bossWin,cpsU,SQUADS,OPS,OPS_BY,sqLvl,sqNext,sqMult,opDur,sqOpen,opOpen,opsRefill,opSend,opClaim,ORD,ORD_RE,ORD_GAP,OP_CR,ordMake,ordFill,ordProg,ordReward,ordClaim,ordReroll,abCd,abReady,useAb,vulture,depthKy,kyGain,canPrestige,prestige,checkAch,offline,upgFx};
+ calc,damage,hit,doClick,tick,WANTED,BOSS_T,bossDue,bossCheck,bossWin,cpsU,SQUADS,OPS,OPS_BY,sqLvl,sqNext,sqMult,opDur,opRw,opKind,opBonusP,sqOpen,opOpen,opsRefill,opSend,opClaim,ORD,ORD_RE,ORD_GAP,OP_CR,ordMake,ordFill,ordProg,ordReward,ordClaim,ordReroll,abCd,abReady,useAb,vulture,depthKy,kyGain,canPrestige,prestige,checkAch,offline,upgFx};
 root.G=G;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -6041,8 +6061,9 @@ function handle(ev,quiet){
 /* ---------- actions ---------- */
 /* bring the battlefield into view (boss intros, arrivals) */
 function toBattle(){ const f=$('#fig'), r=f.getBoundingClientRect(), hud=$('#hud').offsetHeight||0; if(r.top<hud||r.bottom>innerHeight) scrollTo({top:scrollY+r.top-hud-8,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
-function fireAt(x,y){
+function fireAt(x,y,rep){
  SFX.unlock();
+ if(!rep) tpsTap(performance.now());
  if(S.ended) return;
  tapHeat();
  const ev=[]; const d=G.doClick(S,now(),ev,1); const c=G.calc(S,now());
@@ -6172,8 +6193,11 @@ function updJedi(){ for(const b of $$('#heroes .hb')){ const h=HEROES[+b.dataset
  const jd=$('#jediDir'), nh=G.dfx(S,'nohero'); jd.hidden=!nh; if(nh) jd.textContent=`${G.DIR_BY[S.dir].n} is in force: no ${T.heroes} can be recruited or trained this war.`; }
 
 /* ---------- Ops: orders, squads, operations ---------- */
-const opMin=o=>Math.max(1,Math.round(o.r.v*G.OP_CR*o.dur/60));
-const rwText=o=>o.r.k==='cr'?`Credits worth about ${opMin(o)} minute${opMin(o)>1?'s':''} of income`:o.r.k==='ky'?`+${o.r.v} kyber crystal, once per war`:`${o.r.b==='fp'?'All firepower':'Credit income'} ×${o.r.m} for ${fmtT(o.r.s)}`;
+const rwLine=w=>w.k==='cr'?`Supply cache: about ${fmtT(w.secs)} of income`:w.k==='ky'?`+${w.ky} kyber crystal, once per war`
+ :w.k==='fp'?`All firepower ×${w.m} for ${fmtT(w.s)}`:w.k==='inc'?`Credit income ×${w.m} for ${fmtT(w.s)}`:w.k==='click'?`Your shots ×${w.m} for ${fmtT(w.s)}`
+ :w.k==='auto'?`Covering fire: ${w.m} shots a second for ${fmtT(w.s)}`:w.k==='cd'?`Intel: every ability recharged, plus about ${fmtT(w.secs)} of income`
+ :`Training: +${w.xp} squad experience, plus about ${fmtT(w.secs)} of income`;
+const rwText=o=>rwLine(G.opRw(o,1))+(o.r.k==='ky'?'':` · ${Math.round(G.opBonusP(o)*100)}% chance of a bonus find`);
 
 function buildOps(){
  const t=now();
@@ -6208,9 +6232,14 @@ $('#p-ops').addEventListener('click',e=>{
  else if(b.classList.contains('sqc')){ const r=G.opClaim(S,b.dataset.q,t); if(r){ SFX.chime(); opDone(r); } }
  built.ops=0; refresh(true);
 });
+function opWhat(r){ const w=r.rw||{}, bits=[];
+ if(w.b) bits.push(`${w.k==='fp'?'firepower':w.k==='inc'?'income':w.k==='click'?'shots':'covering fire'} ${w.k==='auto'?`${w.m} a second`:`×${w.m}`} for ${fmtT(r.s)}`);
+ if(r.cd) bits.push('every ability recharged'); if(r.xp) bits.push(`+${r.xp} squad experience`);
+ if(r.g!=null) bits.push(`+${fmt(r.g)} credits`); if(r.ky) bits.push(`+${r.ky} kyber crystal`);
+ if(r.bg) bits.push(`bonus find: +${fmt(r.bg)} credits`); if(r.bky) bits.push('bonus find: a kyber shard, +1 kyber');
+ return bits.join(', '); }
 function opDone(r){
- const q=sqN(r.sq), o=r.op;
- const what=r.g!=null?`+${fmt(r.g)} credits`:r.ky?`+${r.ky} kyber crystal`:`${o.r.b==='fp'?'firepower':'income'} ×${o.r.m} for ${fmtT(r.s)}`;
+ const q=sqN(r.sq), o=r.op, w0=opWhat(r), what=w0.charAt(0).toUpperCase()+w0.slice(1);
  addLog(`<b>${esc(o.n)}</b> succeeds. ${esc(what)}.`,'w');
  toast(`${q}: mission complete`,` ${o.n}. ${what}.`+(r.lvl>r.lvl0?` ${q} reaches level ${r.lvl}.`:''));
 }
@@ -6320,7 +6349,7 @@ function buildMed(){ const n=Object.keys(S.ach).length, key=n; if(built.medals==
 function buildRec(c){
  const st=S.st, rows=[
   ['Time in command',fmtT(st.play)],['This run',fmtT((now()-st.runStart)/1000)],['Shots fired',fmt(st.clicks)],['Enemy units destroyed',fmt(st.droids)],
-  ['Credits this run',fmt(S.run)],['Credits all time',fmt(S.total)],[T.vulsC+' downed',fmt(st.vul)],['Abilities used',fmt(st.abil)],['Longest fire streak',st.streak?fmtT(st.streak):'None yet'],
+  ['Credits this run',fmt(S.run)],['Credits all time',fmt(S.total)],[T.vulsC+' downed',fmt(st.vul)],['Abilities used',fmt(st.abil)],['Longest fire streak',st.streak?fmtT(st.streak):'None yet'],['Fastest trigger finger',S.opt.tps?`${S.opt.tps} taps a second`:'None yet'],
   ['Commanders defeated',fmt(st.boss)],['Most Wanted trophies',`${Object.keys(S.wanted).length} of ${WANTED.length}`],['Special operations',fmt(st.ops)],['High Command orders',fmt(st.orders)],
   ['Directives won',`${Object.keys(S.dirDone).length} of ${G.DIRS.length}`],[T.pres+' (times)',st.pres],['Wars won',st.wins],['Eras completed',`${Object.keys(S.eraDone||{}).length} · +${Object.keys(S.eraDone||{}).length*25}% firepower`],['Fastest war',st.best?fmtT(st.best):'Not yet'],['Units fielded',fmt(S.units.reduce((a,b)=>a+b,0))]];
  $('#stats').innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
@@ -6366,7 +6395,7 @@ function automate(dt){ autoT+=dt; if(autoT<1) return; autoT=0; const t=now();
  if(G.autoUpgrades(S)) built.upg=0;
  if(G.perk(S,'autoAb')&&S.opt.autoAb&&!S.ended) for(const o of G.abList()) if(S.heroes[o.h.id]>0&&G.abReady(S,o.h,t,o.j)) useAbility(o.i,o.j);
  if(G.autoUnits(S,t)) built.army=0;
- for(const r of G.autoOps(S,t)){ const o=r.op; addLog(`<b>${esc(sqN(r.sq))}</b> completes ${esc(o.n)} and redeploys.`,'w'); built.ops=0; }
+ for(const r of G.autoOps(S,t)){ const o=r.op; addLog(`<b>${esc(sqN(r.sq))}</b> completes ${esc(o.n)} and redeploys: ${esc(opWhat(r))}.`,'w'); built.ops=0; }
 }
 
 /* ---------- first-war hints ---------- */
@@ -6505,6 +6534,10 @@ setInterval(()=>{ if(S) dmgMeter(); },100);
 /* ---------- the trigger finger's heat: the meter glows as you tap faster, and catches fire when you go really fast ---------- */
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
 const HEAT={taps:[],rate:0,glow:0,fire:0,blue:0,purple:0,kick:0,parts:[],raf:0,last:0};
+/* best taps in any one second: a personal record shown in Records and on the leaderboard (held keys don't count) */
+const TPS={q:[]};
+function tpsTap(t){ const q=TPS.q; q.push(t); while(q.length&&t-q[0]>1000) q.shift(); const n=q.length;
+ if(n>(S.opt.tps||0)&&n>=3){ const first=!S.opt.tps; S.opt.tps=n; clearTimeout(TPS.tm); TPS.tm=setTimeout(()=>{ if(n>=8&&!first) addLog(`<b>Trigger finger:</b> ${n} taps in one second, a new personal best!`,'w'); persist(); },1200); } }
 function tapHeat(){ const t=performance.now(); HEAT.taps.push(t); HEAT.kick=1; if(!HEAT.raf) HEAT.raf=requestAnimationFrame(heatLoop); }
 /* flame sprites drawn once per colour and size bucket, instead of a new radial gradient for every particle every frame */
 const FLAME={};
@@ -6714,17 +6747,21 @@ function lbStats(){ const W=S.parked&&G.isCh(S)?S.parked:S, eras=Object.keys(S.e
  const total=(D.CAMPS||[]).length||20, camp=Math.min(W.camp|0,total);
  return {era:D.short||D.n,stage:W.ended?`${D.short||D.n} · won`:`${D.short||D.n} · battle ${Math.min(camp+1,total)} of ${total}`,progress:eras*100+camp,
   credits:Math.floor(Math.max(S.total||0,W.total||0)),kyber:Math.floor(W.kyber||0),medals:Object.keys(S.ach||{}).length,streak:Math.round(S.st.streak||0),wins:(W.st&&W.st.wins)|0,
-  play:Math.round(S.st.play||0),sides:Object.keys(S.chDone||{}).length}; }
+  play:Math.round(S.st.play||0),sides:Object.keys(S.chDone||{}).length,tps:Math.min(100,S.opt.tps|0)}; }
 async function lbSubmit(force,tries){ if(!lbOn()) return; const t=now(); if(!force&&t-LB.last<180000) return; LB.last=t; const o=lbIdent(), s=lbStats();
- try{ const r=await fetch(LB_CONF.url+'/rest/v1/rpc/submit_score',{method:'POST',headers:lbHeaders(),body:JSON.stringify({p_id:o.lbId,p_secret:o.lbSecret,p_name:o.lbName,p_era:s.era,p_stage:s.stage,p_progress:s.progress,p_credits:s.credits,p_kyber:s.kyber,p_medals:s.medals,p_streak:s.streak,p_wins:s.wins,p_play:s.play,p_sides:s.sides})});
+ try{ const r=await fetch(LB_CONF.url+'/rest/v1/rpc/submit_score',{method:'POST',headers:lbHeaders(),body:JSON.stringify({p_id:o.lbId,p_secret:o.lbSecret,p_name:o.lbName,p_era:s.era,p_stage:s.stage,p_progress:s.progress,p_credits:s.credits,p_kyber:s.kyber,p_medals:s.medals,p_streak:s.streak,p_wins:s.wins,p_play:s.play,p_sides:s.sides,...(LB.noTps?{}:{p_tps:s.tps})})});
+  if(!r.ok&&!LB.noTps&&(r.status===404||r.status===400)){ const j=await r.clone().json().catch(()=>({})); if(/submit_score|p_tps|function/i.test((j.message||'')+(j.hint||''))&&!/taken|bad name/.test(j.message||'')){ LB.noTps=1; LB.last=0; return lbSubmit(true,tries); } }
   if(!r.ok){ const j=await r.json().catch(()=>({})), taken=/taken/.test(j.message||'');
    if(taken&&o.lbAuto&&(tries|0)<3){ o.lbName=lbGenName(); persist(); return lbSubmit(true,(tries|0)+1); }   // a generated name clashed: roll another
    if(taken&&o.lbPrev){ o.lbName=o.lbPrev; o.lbAuto=o.lbPrevAuto; persist(); LB.err='That name is taken: try another.'; }
    else LB.err=taken?'That name is taken: try another.':'Could not post your score right now.'; } else { LB.err=''; delete o.lbPrev; } }
  catch(e){ LB.err='Offline: your score will be posted later.'; } if(tab==='rec') lbLoad(); else lbRender(); }
-const LB_COL={progress:r=>'',kyber:r=>fmt(r.kyber),credits:r=>fmt(r.credits),medals:r=>String(r.medals),streak:r=>r.streak?fmtT(r.streak):'—'};
-async function lbLoad(){ if(!lbOn()) return; const order={progress:'progress.desc,credits.desc',kyber:'kyber.desc',credits:'credits.desc',medals:'medals.desc',streak:'streak.desc'}[LB.sort];
- try{ const r=await fetch(LB_CONF.url+'/rest/v1/leaderboard?select=id,name,era,stage,progress,credits,kyber,medals,streak,wins&order='+order+'&limit=50',{headers:lbHeaders()}); LB.rows=r.ok?await r.json():null; if(!r.ok) LB.err='The leaderboard is not reachable right now.'; }
+const LB_COL={progress:r=>'',kyber:r=>fmt(r.kyber),credits:r=>fmt(r.credits),medals:r=>String(r.medals),streak:r=>r.streak?fmtT(r.streak):'—',tps:r=>r.tps?`${r.tps}/s`:'—'};
+async function lbLoad(){ if(!lbOn()) return; const order={progress:'progress.desc,credits.desc',kyber:'kyber.desc',credits:'credits.desc',medals:'medals.desc',streak:'streak.desc',tps:'tps.desc.nullslast,progress.desc'}[LB.sort];
+ try{ const sel='id,name,era,stage,progress,credits,kyber,medals,streak,wins'+(LB.noTpsCol?'':',tps');
+  let r=await fetch(LB_CONF.url+'/rest/v1/leaderboard?select='+sel+'&order='+order+'&limit=50',{headers:lbHeaders()});
+  if(!r.ok&&r.status===400&&!LB.noTpsCol){ LB.noTpsCol=1; return lbLoad(); }   // the board has no taps column yet
+  LB.rows=r.ok?await r.json():null; if(!r.ok) LB.err=LB.noTpsCol&&LB.sort==='tps'?'Taps a second appears here once the leaderboard database is upgraded.':'The leaderboard is not reachable right now.'; }
  catch(e){ LB.rows=null; LB.err='The leaderboard is not reachable right now.'; } lbRender(); }
 function lbRender(){ const box=$('#lb'); if(!box) return; box.hidden=!lbOn(); if(!lbOn()) return;
  lbIdent(); const inp=$('#lbName'); if(inp&&document.activeElement!==inp) inp.value=S.opt.lbName; $$('#lbSort button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===LB.sort));
@@ -6994,7 +7031,7 @@ $('#fire').addEventListener('click',e=>{ fireAt(null,null); });
 document.addEventListener('keydown',e=>{
  if(FIELD.opened()||!$('#modal').hidden||e.ctrlKey||e.metaKey||e.altKey) return;
  const tag=(e.target.tagName||'').toLowerCase(); if(tag==='textarea'||tag==='input') return;
- if(e.key==='f'||e.key==='F'||(e.key===' '&&(e.target===document.body))){ e.preventDefault(); fireAt(null,null); return; }
+ if(e.key==='f'||e.key==='F'||(e.key===' '&&(e.target===document.body))){ e.preventDefault(); fireAt(null,null,e.repeat); return; }
  if(/^[1-9]$/.test(e.key)){ const bs=$$('#abil .ab'); const b=bs[+e.key-1]; if(b) useAbility(+b.dataset.i,+b.dataset.j); }
 });
 

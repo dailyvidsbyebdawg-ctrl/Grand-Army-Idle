@@ -686,6 +686,10 @@ body.land:not(.abFold):not(.landOpen) #abil::-webkit-scrollbar{display:none}
 body.land:not(.abFold):not(.landOpen) #abil .ab{flex:0 0 auto;padding:4px 8px 4px 11px;font-size:11px;max-width:118px;white-space:nowrap;text-overflow:ellipsis;opacity:.92}
 body.land:not(.abFold):not(.landOpen) #abil .ab small{font-size:10px;margin-top:0}
 body.land:not(.landOpen) #abil .ab kbd{display:none}
+/* "new version" notice: stays until used, and keeps its button tappable over the full-screen battlefield */
+.toast.upd{pointer-events:auto}
+.toast.upd .btn{display:block;margin-top:8px;pointer-events:auto}
+body.land:not(.landOpen) .toasts .toast.upd{display:block}
 
 </style>
 </head>
@@ -6010,7 +6014,7 @@ function flushN(){ nqT=0; for(const k in NQ){ const q=NQ[k]; delete NQ[k]; if(!q
   if(k==='medal') toast(`${q.length} medals earned`,` ${q.map(x=>x.title.replace('Medal earned: ','')).join(', ')}. +${q.length}% firepower.`);
   else if(k==='order') toast(`${q.length} orders complete`,` ${q.map(x=>x.body.trim()).join(' ')}`);
   else toast(q[0].title,q[0].body); } }
-function toast(title,body){ const d=document.createElement('div'); d.className='toast'; d.innerHTML=`<b>${esc(title)}</b>${esc(body||'')}`; $('#toasts').appendChild(d); setTimeout(()=>d.remove(),5200); const all=$$('#toasts .toast:not(.colt)'); if(all.length>3) all[0].remove(); }
+function toast(title,body){ const d=document.createElement('div'); d.className='toast'; d.innerHTML=`<b>${esc(title)}</b>${esc(body||'')}`; $('#toasts').appendChild(d); setTimeout(()=>d.remove(),5200); const all=$$('#toasts .toast:not(.colt):not(.upd)'); if(all.length>3) all[0].remove(); }
 let chatT=12;
 function chatter(dt){
  if(S.ended) return; chatT-=dt; if(chatT>0) return; chatT=14+Math.random()*14;
@@ -7232,7 +7236,23 @@ function gfxLost(){ try{ if(GFX.getContext('2d').getImageData(1,1,1,1).data[0]<2
   const cv=$('#cv'), cx=cv&&cv.getContext('2d'); if(cx&&cx.isContextLost&&cx.isContextLost()) return true; }catch(e){} return false; }
 function gfxCheck(){ if(document.hidden||!S) return; if(gfxLost()){ persist(); location.reload(); } }
 $('#cv')?.addEventListener('contextlost',()=>persist()); $('#cv')?.addEventListener('contextrestored',()=>{ persist(); location.reload(); });
-document.addEventListener('visibilitychange',()=>{ MUSIC.pause(document.hidden); if(document.hidden) persist(); else { lastT=performance.now(); setTimeout(gfxCheck,300); } });
+/* ---------- updates ----------
+   Phones keep a home-screen web app in memory, so a reopened game can be an old copy. version.txt beside the page names the
+   latest build: when the game comes back to the screen and a newer one is out, it saves and reloads (once per build);
+   if it finds one mid-session it offers a button instead of interrupting the fight. */
+const BUILD_ID='1797830306342';
+const UPD={busy:0,shown:0};
+async function updCheck(resume){ if(UPD.busy||location.protocol!=='https:'||!/^\d+$/.test(BUILD_ID)) return; UPD.busy=1;
+ try{ const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const v=(await r.text()).trim();
+  if(!/^\d+$/.test(v)||+v<=+BUILD_ID) return;
+  const go=()=>{ persist(); sessionStorage.setItem('updTried',v); const u=new URL(location.href); u.searchParams.set('v',v); location.replace(u.toString()); };
+  if(resume&&sessionStorage.getItem('updTried')!==v) return go();
+  if(UPD.shown) return; UPD.shown=1; const d=document.createElement('div'); d.className='toast upd';
+  d.innerHTML='<b>A new version of the game is out.</b> Your progress is saved. <button class="btn gold">Update now</button>'; $('#toasts').appendChild(d);
+  d.querySelector('button').addEventListener('click',go); }
+ catch(e){} finally{ UPD.busy=0; } }
+setTimeout(()=>updCheck(false),15000); setInterval(()=>{ if(!document.hidden) updCheck(false); },10*60000);
+document.addEventListener('visibilitychange',()=>{ MUSIC.pause(document.hidden); if(document.hidden) persist(); else { lastT=performance.now(); setTimeout(gfxCheck,300); updCheck(true); } });
 addEventListener('pageshow',()=>setTimeout(gfxCheck,300));
 addEventListener('pagehide',persist);
 addEventListener('pageshow',()=>{ try{ SFX.unlock(); MUSIC.unlock(); }catch(e){} });   // back from the background: wake the sound (iOS finishes it on the next tap)
